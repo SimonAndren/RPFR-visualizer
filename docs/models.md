@@ -78,19 +78,38 @@ baseline, against which any learned model should be judged.
 
 ### MPNN (`mpnn`)
 
-A message-passing neural network over the molecular graph. Atoms are nodes and
-bonds are edges. An atom starts from its element, degree, hybridization,
-aromaticity and number of attached hydrogens. A bond carries its type and its
-length, read from the stored coordinates. Each round of message passing mixes
-every atom with its bonded neighbours. After the last round, an output head for
-the atom's element predicts `1000 ln β` at all 15 temperatures at once.
+Message-passing neural networks over the molecular graph, one for each
+temperature of the grid (72 for schema 2.6). Atoms are nodes and bonds are
+edges. An atom starts from its element, degree, hybridization, aromaticity and
+number of attached hydrogens. A bond carries its type and its length, read from
+the stored coordinates. Each round of message passing mixes every atom with its
+bonded neighbours. After the last round, an output head for the atom's element
+predicts `1000 ln β` at that network's temperature.
+
+Each temperature's network is trained, stopped early and selected on the
+validation molecules independently of the others. All of them are stored in
+one `mpnn.npz`, which appears once in the **β from** menu; a prediction stacks
+their outputs into one value per temperature. With `--joint`, a single network
+predicts every temperature at once instead.
 
 The target is standardised for each element and temperature on the training
 sites, so H sites and C sites count equally in the loss. Each run stops early
 on the validation molecules. Validation then picks the hidden size, the number
-of rounds and the learning rate from a small grid (by default 64 or 128, 3 or
-4, and 1e-3 or 3e-4). It compares runs by validation MAE in each element's
-standard deviations, averaged over the elements.
+of rounds and the learning rate from a grid (by default 64 or 128, 3 or 4, and
+1e-3 or 3e-4). It compares runs by validation MAE in each element's standard
+deviations, averaged over the elements. On the full file, train with a grid of
+one setting (for example `--hidden 128 --layers 4 --lr 1e-3`), so validation
+selects only the stopping epoch: the full default grid for every temperature
+would take months.
+
+Training on the full file takes days. After each temperature's network is
+finished, the model so far is written to `<out>/mpnn.checkpoint`. If the run
+is interrupted, run the same `models train mpnn` command again: it keeps the
+finished networks and trains only the rest. It refuses a checkpoint made from
+other training or validation molecules, another temperature grid or other graph
+features. Once the model is scored and saved as `mpnn.npz`, the checkpoint is
+deleted. Progress is printed about once a minute, with an estimate of the time
+left.
 
 The bonds are taken from the depth-1 entries of `bond_order` (`C-H`, `C=O`),
 which give each atom's bonds by type and partner element, and are matched to
@@ -109,7 +128,7 @@ models. An `mpnn.npz` file is then left out of the **β from** menu, and
 `models list` says why. Training uses CUDA or Apple's MPS when available and
 the CPU otherwise. `models train` takes options for the grid and the run:
 `--hidden`, `--layers`, `--lr`, `--max-epochs`, `--patience`, `--batch-size`
-and `--device`. On the 1% subsample the network is small enough that
+`--device` and `--joint`. On the 1% subsample the network is small enough that
 `--device cpu` is about twice as fast as MPS.
 
 ### Planned
@@ -173,8 +192,8 @@ chosen hyperparameters, and the validation and test scores. Strings are packed
 into byte arrays, so a model file loads with `allow_pickle=False` and cannot run
 code.
 
-An MPNN file stores the network's weights as one float32 array per parameter,
-and the architecture in the header. It is rebuilt from these on load, so it
+An MPNN file stores each network's weights as one float32 array per parameter,
+and the architecture of each network in the header. It is rebuilt from these on load, so it
 needs no pickle either.
 
 To add a model kind, subclass `EmpiricalModel` and decorate it with
