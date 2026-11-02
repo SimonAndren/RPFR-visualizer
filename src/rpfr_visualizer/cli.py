@@ -22,7 +22,7 @@ Manage the search index::
 Train empirical models (100k train / 24k test / the rest for validation)::
 
     rpfr-visualizer models split --data qm9s_rpfr_v2.2.h5 --out data/models/split.json
-    rpfr-visualizer models train bond_additivity cluster_mean \\
+    rpfr-visualizer models train bond_additivity cluster_mean mpnn \\
         --data qm9s_rpfr_v2.2.h5 --split data/models/split.json --out data/models
     rpfr-visualizer models list --dir data/models
 """
@@ -33,6 +33,7 @@ import argparse
 import sqlite3
 import sys
 from pathlib import Path
+from typing import Any
 
 from rpfr_visualizer.io.search import INDEX_FILENAME, default_index_path
 
@@ -177,8 +178,21 @@ def _cmd_models_train(args: argparse.Namespace) -> int:
     def progress(keys):
         return tqdm(keys, desc="reading molecules", unit="mol", disable=args.quiet)
 
+    mpnn: dict[str, Any] = {
+        name: value
+        for name, value in (
+            ("hidden", args.hidden),
+            ("layers", args.layers),
+            ("lr", args.lr),
+            ("max_epochs", args.max_epochs),
+            ("patience", args.patience),
+            ("batch_size", args.batch_size),
+            ("device", args.device),
+        )
+        if value is not None
+    }
     try:
-        train_all(args.kinds, args.data, split, out, progress=progress)
+        train_all(args.kinds, args.data, split, out, progress=progress, options={"mpnn": mpnn})
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
     return 0
@@ -189,8 +203,12 @@ def _cmd_models_list(args: argparse.Namespace) -> int:
 
     store = ModelStore(args.dir)
     infos = store.infos()
+    unavailable = store.unavailable()
+    for name, reason in unavailable.items():
+        print(f"{name}  (cannot be loaded: {reason})")
     if not infos:
-        print(f"No models in {args.dir}. Train some with `rpfr-visualizer models train`.")
+        if not unavailable:
+            print(f"No models in {args.dir}. Train some with `rpfr-visualizer models train`.")
         return 1
     split = store.split
     for name, info in infos.items():
@@ -397,12 +415,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     train = models_sub.add_parser("train", help="fit, tune on validation, score on test")
     train.add_argument(
-        "kinds", nargs="+", help="model kinds to train: bond_additivity, cluster_mean"
+        "kinds", nargs="+", help="model kinds to train: bond_additivity, cluster_mean, mpnn"
     )
     train.add_argument("--data", required=True, help="the .h5 file the split was made from")
     train.add_argument("--split", default="data/models/split.json", help="split file")
     train.add_argument("--out", default=None, help="output directory (default: beside --split)")
     train.add_argument("-q", "--quiet", action="store_true", help="no progress bar")
+    mpnn = train.add_argument_group("mpnn", "the grid validation searches, and the training run")
+    mpnn.add_argument("--hidden", type=int, nargs="+", help="hidden sizes (default: 64 128)")
+    mpnn.add_argument("--layers", type=int, nargs="+", help="message-passing rounds (default: 3 4)")
+    mpnn.add_argument("--lr", type=float, nargs="+", help="learning rates (default: 1e-3 3e-4)")
+    mpnn.add_argument("--max-epochs", type=int, help="epoch limit per run (default: 200)")
+    mpnn.add_argument("--patience", type=int, help="epochs without improvement (default: 20)")
+    mpnn.add_argument("--batch-size", type=int, help="molecules per step (default: 64)")
+    mpnn.add_argument("--device", help="cpu, mps or cuda (default: the best available)")
     train.set_defaults(func=_cmd_models_train)
 
     listing = models_sub.add_parser("list", help="show trained models and their test scores")
