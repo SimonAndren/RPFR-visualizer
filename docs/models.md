@@ -38,7 +38,7 @@ for 100k + 24k:
 
 ```bash
 rpfr-visualizer models split --data /path/to/qm9s_rpfr_v2.2.h5 --out data/models/split.json
-rpfr-visualizer models train bond_additivity cluster_mean \
+rpfr-visualizer models train bond_additivity cluster_mean mpnn \
     --data /path/to/qm9s_rpfr_v2.2.h5 --split data/models/split.json
 rpfr-visualizer models list --dir data/models
 ```
@@ -76,10 +76,46 @@ falls back to narrower radii and finally to the element mean. Validation picks
 `R_max` and `min_count` for each element. This is the nearest-neighbour
 baseline, against which any learned model should be judged.
 
+### MPNN (`mpnn`)
+
+A message-passing neural network over the molecular graph. Atoms are nodes and
+bonds are edges. An atom starts from its element, degree, hybridization,
+aromaticity and number of attached hydrogens. A bond carries its type and its
+length, read from the stored coordinates. Each round of message passing mixes
+every atom with its bonded neighbours. After the last round, an output head for
+the atom's element predicts `1000 ln β` at all 15 temperatures at once.
+
+The target is standardised for each element and temperature on the training
+sites, so H sites and C sites count equally in the loss. Each run stops early
+on the validation molecules. Validation then picks the hidden size, the number
+of rounds and the learning rate from a small grid (by default 64 or 128, 3 or
+4, and 1e-3 or 3e-4). It compares runs by validation MAE in each element's
+standard deviations, averaged over the elements.
+
+The bonds are taken from the depth-1 entries of `bond_order` (`C-H`, `C=O`),
+which give each atom's bonds by type and partner element, and are matched to
+partners by distance. A loaded molecule does not carry `topo_dist`, and
+training and prediction must build the graph the same way. On the 1% subsample
+the inferred bonds match `topo_dist == 1` for every molecule.
+
+The MPNN needs torch, which is an optional extra:
+
+```bash
+pip install 'rpfr-visualizer[models]'     # or: uv sync --extra models
+```
+
+Without torch, everything else works: the package, the explorer and the other
+models. An `mpnn.npz` file is then left out of the **β from** menu, and
+`models list` says why. Training uses CUDA or Apple's MPS when available and
+the CPU otherwise. `models train` takes options for the grid and the run:
+`--hidden`, `--layers`, `--lr`, `--max-epochs`, `--patience`, `--batch-size`
+and `--device`. On the 1% subsample the network is small enough that
+`--device cpu` is about twice as fast as MPS.
+
 ### Planned
 
-MPNN and OrbNet-Equi models will use the same split and file format, behind the
-same switch. They are not implemented yet.
+An OrbNet-Equi model will use the same split and file format, behind the same
+switch. It is not implemented yet.
 
 ## Scores
 
@@ -96,6 +132,12 @@ test MAEs at 298 K, in ‰:
 |---|---|---|---|---|
 | bond additivity | 2.56 | 27.0 | 2.46 | 2.69 |
 | cluster mean | 2.12 | 21.6 | 2.58 | 1.96 |
+| MPNN | 0.95 | 10.8 | 1.08 | 1.22 |
+
+The MPNN row is the default grid. Validation chose 128 hidden units, 4 rounds
+and a learning rate of 1e-3, with the best epoch at 143. All eight settings
+took about 8 minutes on an M-series Mac using MPS. Several runs at 3e-4 were
+still improving at the 200-epoch limit.
 
 These numbers are from a small training set. Train on the full file before
 quoting any of them.
@@ -124,6 +166,12 @@ chosen hyperparameters, and the validation and test scores. Strings are packed
 into byte arrays, so a model file loads with `allow_pickle=False` and cannot run
 code.
 
-To add a model kind, subclass `EmpiricalModel` (or `SiteTableModel` if it only
-needs the per-site descriptors) and decorate it with `@register`. See
+An MPNN file stores the network's weights as one float32 array per parameter,
+and the architecture in the header. It is rebuilt from these on load, so it
+needs no pickle either.
+
+To add a model kind, subclass `EmpiricalModel` and decorate it with
+`@register`. Subclass `SiteTableModel` if the model only needs the per-site
+descriptors, or `GraphTableModel` if it reads whole molecular graphs. A kind
+that needs an optional package names it in `requires`. See
 `rpfr_visualizer/empirical/`.

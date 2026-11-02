@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   scoring on the test set
 - The explorer shows whether the open molecule is in the models' training,
   validation or test set. The CSV download has a `beta_source` column
+- An MPNN model (`models train mpnn`): a message-passing neural network over the
+  molecular graph with one output head per element, trained on the same split.
+  It needs torch, from the new `models` extra; without it the rest of the
+  package and the explorer work as before, and an MPNN file is listed as
+  unavailable
 
 ## [0.1.0] - 2026-10-01
 
