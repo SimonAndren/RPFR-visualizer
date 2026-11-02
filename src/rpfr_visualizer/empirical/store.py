@@ -16,7 +16,13 @@ from typing import Any
 
 import numpy as np
 
-from rpfr_visualizer.empirical.base import MODEL_SUFFIX, EmpiricalModel, load_model, read_meta
+from rpfr_visualizer.empirical.base import (
+    MODEL_KINDS,
+    MODEL_SUFFIX,
+    EmpiricalModel,
+    load_model,
+    read_meta,
+)
 from rpfr_visualizer.empirical.sites import from_target
 from rpfr_visualizer.empirical.split import SPLIT_FILENAME, DatasetSplit, SplitName
 from rpfr_visualizer.io.schema import MoleculeRecord
@@ -75,6 +81,7 @@ class ModelStore:
         self.directory = Path(directory)
         self._models: dict[str, EmpiricalModel] = {}
         self._infos: dict[str, ModelInfo] | None = None
+        self._unavailable: dict[str, str] = {}
         self._split: DatasetSplit | None = None
         self._membership: dict[str, SplitName] | None = None
 
@@ -86,8 +93,15 @@ class ModelStore:
         self._membership = None
 
     def infos(self) -> dict[str, ModelInfo]:
+        """The models that can be loaded here, by name.
+
+        A file whose kind needs a package that is not installed (an ``mpnn``
+        file without torch) is left out, so no menu offers what would fail on
+        selection; :meth:`unavailable` says why it is missing.
+        """
         if self._infos is None:
             found: dict[str, ModelInfo] = {}
+            self._unavailable = {}
             if self.directory.is_dir():
                 for path in sorted(self.directory.glob(f"*{MODEL_SUFFIX}")):
                     try:
@@ -95,6 +109,11 @@ class ModelStore:
                     except (ValueError, OSError, KeyError):
                         continue
                     name = str(meta.get("name") or path.stem)
+                    cls = MODEL_KINDS.get(str(meta.get("kind", "")))
+                    reason = cls.unavailable_reason() if cls is not None else None
+                    if reason is not None:
+                        self._unavailable[name] = f"{path.name}: {reason}"
+                        continue
                     found[name] = ModelInfo(
                         name=name,
                         kind=str(meta.get("kind", "")),
@@ -105,6 +124,11 @@ class ModelStore:
             self._infos = found
         return self._infos
 
+    def unavailable(self) -> dict[str, str]:
+        """Model files that were found but cannot be loaded here, with the reason."""
+        self.infos()
+        return dict(self._unavailable)
+
     def names(self) -> tuple[str, ...]:
         return tuple(self.infos())
 
@@ -113,6 +137,8 @@ class ModelStore:
             infos = self.infos()
             if name not in infos:
                 available = ", ".join(infos) or "(none)"
+                if name in self._unavailable:
+                    raise KeyError(f"Model {name!r} cannot be loaded: {self._unavailable[name]}")
                 raise KeyError(f"No model {name!r} in {self.directory}. Available: {available}")
             self._models[name] = load_model(infos[name].path)
         return self._models[name]

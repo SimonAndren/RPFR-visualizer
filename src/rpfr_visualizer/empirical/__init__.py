@@ -9,17 +9,22 @@ Built-in kinds:
 
 * ``bond_additivity`` -- per-element ridge regression on bond-path counts.
 * ``cluster_mean`` -- mean of training sites with the same local environment.
+* ``mpnn`` -- message-passing neural network over the molecular graph. Needs
+  torch (the ``models`` extra), which is imported only to train or run it.
 """
 
 from rpfr_visualizer.empirical.base import (
     MODEL_KINDS,
     EmpiricalModel,
+    GraphTableModel,
     SiteTableModel,
     load_model,
     read_meta,
 )
 from rpfr_visualizer.empirical.bond_additivity import BondAdditivityModel
 from rpfr_visualizer.empirical.cluster_mean import ClusterMeanModel
+from rpfr_visualizer.empirical.graphs import GraphTable, infer_bonds
+from rpfr_visualizer.empirical.mpnn import MPNNModel
 from rpfr_visualizer.empirical.sites import SiteTable, from_target, to_target
 from rpfr_visualizer.empirical.split import (
     DEFAULT_N_TEST,
@@ -41,6 +46,9 @@ __all__ = [
     "ClusterMeanModel",
     "DatasetSplit",
     "EmpiricalModel",
+    "GraphTable",
+    "GraphTableModel",
+    "MPNNModel",
     "ModelInfo",
     "ModelStore",
     "SiteTable",
@@ -48,6 +56,7 @@ __all__ = [
     "apply_model",
     "format_scores",
     "from_target",
+    "infer_bonds",
     "load_model",
     "make_split",
     "model_source_tag",
