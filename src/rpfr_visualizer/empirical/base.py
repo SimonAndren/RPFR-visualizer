@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
@@ -83,6 +84,8 @@ class EmpiricalModel(ABC):
     #: installs them. Checked without importing, so listing models stays cheap.
     requires: ClassVar[tuple[str, ...]] = ()
     requires_extra: ClassVar[str] = ""
+    #: Whether ``fit`` takes a ``checkpoint`` path and resumes from it.
+    resumable: ClassVar[bool] = False
 
     @classmethod
     def unavailable_reason(cls) -> str | None:
@@ -121,12 +124,23 @@ class EmpiricalModel(ABC):
         target = Path(path)
         if target.suffix != MODEL_SUFFIX:
             target = target.with_suffix(MODEL_SUFFIX)
+        self._write(target)
+        return target
+
+    def _write(self, target: Path) -> None:
+        """Write the model to *target* exactly, replacing it only once complete.
+
+        Written beside the target and renamed into place, so an interrupted
+        write leaves the previous file intact.
+        """
         target.parent.mkdir(parents=True, exist_ok=True)
         header = {"format": MODEL_FORMAT, "kind": self.kind, "name": self.name, **self.meta}
         arrays = self._arrays()
         arrays["__meta__"] = np.frombuffer(json.dumps(header).encode("utf-8"), dtype=np.uint8)
-        np.savez_compressed(target, **arrays)  # type: ignore[arg-type]
-        return target
+        partial = target.with_name(target.name + ".tmp")
+        with open(partial, "wb") as handle:
+            np.savez_compressed(handle, **arrays)  # type: ignore[arg-type]
+        os.replace(partial, target)
 
 
 class SiteTableModel(EmpiricalModel):

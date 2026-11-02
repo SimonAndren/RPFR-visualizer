@@ -170,7 +170,16 @@ def test_tiny_fit_on_the_demo_file_writes_a_scored_model(trained):
     assert path.name == "mpnn.npz"
     model = load_model(path)
     assert isinstance(model, MPNNModel)
-    assert model.meta["hyperparameters"] == {"hidden": 8, "layers": 1, "lr": 0.01, "epoch": 3}
+    n_temps = len(model.temperatures)
+    assert model.meta["hyperparameters"] == {
+        "networks": n_temps,
+        "hidden": 8,
+        "layers": 1,
+        "lr": 0.01,
+    }
+    assert model.complete and model.meta["complete"]
+    # One network per temperature, each predicting its own column.
+    assert [n.columns for n in model.networks] == [(k,) for k in range(n_temps)]
     assert model.meta["architecture"]["elements"] == list(model.elements)
     # One training molecule: a test element it lacks has no head, so no answer.
     for element, entry in model.meta["test"].items():
@@ -182,8 +191,10 @@ def test_saved_mpnn_predicts_identically(trained, synthetic_h5_path):
     path, _split = trained
     loaded = load_model(path)
     reloaded = load_model(loaded.save(path.with_name("again.npz")))
-    for (name, a), b in zip(loaded.state.items(), reloaded.state.values(), strict=True):
-        np.testing.assert_array_equal(a, b, err_msg=name)
+    for before, after in zip(loaded.networks, reloaded.networks, strict=True):
+        assert before.columns == after.columns
+        for (name, a), b in zip(before.state.items(), after.state.values(), strict=True):
+            np.testing.assert_array_equal(a, b, err_msg=name)
     dataset = QM9sDataset(synthetic_h5_path)
     for mol_id in dataset.molecule_ids:
         molecule = dataset.get_molecule(mol_id)
@@ -198,17 +209,92 @@ def test_mpnn_file_is_not_a_pickle(trained):
         assert all(data[name].dtype != object for name in data.files)
 
 
-def test_fit_predictions_survive_the_round_trip(synthetic_h5_path, tmp_path):
+@pytest.fixture
+def demo_graphs(synthetic_h5_path):
     pytest.importorskip("torch")
     split = split_hdf5(synthetic_h5_path, n_train=1, n_test=1)
     table = GraphTable.from_hdf5(synthetic_h5_path, [*split.train, *split.val, *split.test])
+    return table, table.molecules_for(split.train), table.molecules_for(split.val)
+
+
+def test_fit_predictions_survive_the_round_trip(demo_graphs, tmp_path):
+    table, train, val = demo_graphs
     model = MPNNModel()
-    model.fit(table, table.molecules_for(split.train), table.molecules_for(split.val), **TINY)
+    model.fit(table, train, val, **TINY)
     molecules = np.flatnonzero(table.has_graph)
     loaded = load_model(model.save(tmp_path / "m"))
     np.testing.assert_array_equal(
         loaded.predict_graphs(table, molecules), model.predict_graphs(table, molecules)
     )
+
+
+def test_each_temperature_column_comes_from_its_own_network(demo_graphs):
+    table, train, val = demo_graphs
+    model = MPNNModel()
+    model.fit(table, train, val, **TINY)
+    molecules = np.flatnonzero(table.has_graph)
+    full = model.predict_graphs(table, molecules)
+    # Dropping one network blanks exactly its column and leaves the rest alone.
+    dropped = model.networks.pop(4)
+    partial = model.predict_graphs(table, molecules)
+    assert dropped.columns == (4,)
+    assert np.isnan(partial[:, 4]).all()
+    np.testing.assert_array_equal(np.delete(partial, 4, axis=1), np.delete(full, 4, axis=1))
+    assert not model.complete
+
+
+def test_joint_mode_trains_one_network_for_the_grid(demo_graphs):
+    table, train, val = demo_graphs
+    model = MPNNModel()
+    model.fit(table, train, val, per_temperature=False, **TINY)
+    assert len(model.networks) == 1
+    assert model.networks[0].columns == tuple(range(len(table.temperatures)))
+    assert model.complete
+
+
+class _Interrupt(Exception):
+    pass
+
+
+def test_an_interrupted_run_resumes_from_its_checkpoint(demo_graphs, tmp_path):
+    table, train, val = demo_graphs
+    checkpoint = tmp_path / "mpnn.checkpoint"
+    finished = []
+
+    def stop_after_three(message):
+        if "done;" in message:
+            finished.append(message)
+            if len(finished) == 3:
+                raise _Interrupt
+
+    with pytest.raises(_Interrupt):
+        MPNNModel().fit(table, train, val, checkpoint=checkpoint, log=stop_after_three, **TINY)
+    saved = load_model(checkpoint)
+    assert isinstance(saved, MPNNModel)
+    assert len(saved.networks) == 3 and not saved.meta["complete"]
+
+    messages = []
+    model = MPNNModel()
+    model.fit(table, train, val, checkpoint=checkpoint, log=messages.append, **TINY)
+    assert any("3 resumed" in m for m in messages)
+    assert sum("done;" in m for m in messages) == len(table.temperatures) - 3
+    assert model.complete
+    for before, after in zip(saved.networks, model.networks[:3], strict=True):
+        for name, weights in before.state.items():
+            np.testing.assert_array_equal(weights, after.state[name])
+
+
+def test_a_checkpoint_from_other_molecules_is_refused(demo_graphs, tmp_path):
+    table, train, val = demo_graphs
+    checkpoint = tmp_path / "mpnn.checkpoint"
+    MPNNModel().fit(table, train, val, checkpoint=checkpoint, **TINY)
+    with pytest.raises(ValueError, match="different training and validation molecules"):
+        MPNNModel().fit(table, val, train, checkpoint=checkpoint, **TINY)
+
+
+def test_train_all_removes_the_checkpoint_once_the_model_is_saved(trained):
+    path, _split = trained
+    assert not path.with_name("mpnn.checkpoint").exists()
 
 
 def test_an_element_without_a_head_gets_nan(trained, synthetic_h5_path):

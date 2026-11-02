@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import math
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -136,6 +137,7 @@ class RunResult:
     best_epoch: int
     epochs: int
     val_score: float
+    seconds: float = 0.0
 
 
 def _val_score(pred: np.ndarray, z: np.ndarray, weight: np.ndarray, element: np.ndarray) -> float:
@@ -169,8 +171,13 @@ def train_run(
     seed: int,
     device: torch.device,
     log: Callable[[str], None] | None = None,
+    label: str = "",
+    log_every: float = 60.0,
 ) -> RunResult:
     """Train one network, early-stopping on the validation molecules.
+
+    Progress goes to *log* at most every *log_every* seconds, so a run on the
+    full file reports each epoch and a run on the subsample stays quiet.
 
     Args:
         z: Standardised target per table atom (zeros where unusable).
@@ -196,17 +203,17 @@ def train_run(
         state=copy.deepcopy(net.state_dict()), best_epoch=0, epochs=0, val_score=math.inf
     )
     stale = 0
+    started = last_log = time.monotonic()
     for epoch in range(1, max_epochs + 1):
         net.train()
         order = rng.permutation(train)
         for start in range(0, order.size, batch_size):
             batch = graphs.batch(order[start : start + batch_size])
             w = torch.from_numpy(weight[batch.atoms].astype(np.float32)).to(device)
-            if not float(w.sum()):
-                continue
             target = torch.from_numpy(z[batch.atoms]).to(device)
             pred = net(*batch_tensors(batch, element, device))
-            loss = (((pred - target) ** 2).mean(dim=1) * w).sum() / w.sum()
+            # No host sync here (a .item() per step stalls MPS); clamp instead.
+            loss = (((pred - target) ** 2).mean(dim=1) * w).sum() / w.sum().clamp_min(1.0)
             optimiser.zero_grad()
             loss.backward()
             optimiser.step()
@@ -220,12 +227,20 @@ def train_run(
             stale = 0
         else:
             stale += 1
-            if stale >= patience:
-                break
+        now = time.monotonic()
+        if log is not None and now - last_log >= log_every:
+            last_log = now
+            log(
+                f"  {label}epoch {epoch}: val {score:.4f} σ (best {best.val_score:.4f} at "
+                f"{best.best_epoch}), {(now - started) / epoch:.0f} s/epoch"
+            )
+        if stale >= patience:
+            break
+    best.seconds = time.monotonic() - started
     if log is not None:
         log(
-            f"  hidden={hidden} layers={layers} lr={lr:g}: val {best.val_score:.4f} σ "
-            f"at epoch {best.best_epoch} of {best.epochs}"
+            f"  {label}hidden={hidden} layers={layers} lr={lr:g}: val {best.val_score:.4f} σ "
+            f"at epoch {best.best_epoch} of {best.epochs}, {best.seconds / 60:.1f} min"
         )
     return best
 

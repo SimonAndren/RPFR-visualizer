@@ -216,18 +216,26 @@ def train_all(
     for kind, cls in zip(kinds, classes, strict=True):
         log(f"training {kind} ...")
         table, rows = tables[_table_kind(cls)]
+        fit_options = dict((options or {}).get(kind) or {})
+        checkpoint = out / f"{kind}.checkpoint" if cls.resumable else None
+        if checkpoint is not None:
+            fit_options.setdefault("checkpoint", checkpoint)
+            log(f"  checkpoint {fit_options['checkpoint']} (re-run the same command to resume)")
         model = train_model(
             kind,
             table,
             split,
             rows=rows,
             data_file=Path(data).name,
-            options=(options or {}).get(kind),
+            options=fit_options,
             log=log,
         )
         path = model.save(out / f"{model.name}.npz")
         log(format_scores(model.meta))
         log(f"saved {path}")
+        # The model file now holds everything the checkpoint did, and scores.
+        if checkpoint is not None and fit_options["checkpoint"] == checkpoint:
+            checkpoint.unlink(missing_ok=True)
         saved.append(path)
     return saved
 

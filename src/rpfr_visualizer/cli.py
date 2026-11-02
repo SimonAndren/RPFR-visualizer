@@ -191,8 +191,17 @@ def _cmd_models_train(args: argparse.Namespace) -> int:
         )
         if value is not None
     }
+    if args.joint:
+        mpnn["per_temperature"] = False
+
+    def log(message: str) -> None:
+        # Flushed, so a run logged to a file can be followed while it trains.
+        print(message, flush=True)
+
     try:
-        train_all(args.kinds, args.data, split, out, progress=progress, options={"mpnn": mpnn})
+        train_all(
+            args.kinds, args.data, split, out, progress=progress, log=log, options={"mpnn": mpnn}
+        )
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
     return 0
@@ -427,7 +436,11 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--split", default="data/models/split.json", help="split file")
     train.add_argument("--out", default=None, help="output directory (default: beside --split)")
     train.add_argument("-q", "--quiet", action="store_true", help="no progress bar")
-    mpnn = train.add_argument_group("mpnn", "the grid validation searches, and the training run")
+    mpnn = train.add_argument_group(
+        "mpnn",
+        "the grid validation searches and the training run. One network is trained per "
+        "temperature; an interrupted run resumes from <out>/mpnn.checkpoint when re-run",
+    )
     mpnn.add_argument("--hidden", type=int, nargs="+", help="hidden sizes (default: 64 128)")
     mpnn.add_argument("--layers", type=int, nargs="+", help="message-passing rounds (default: 3 4)")
     mpnn.add_argument("--lr", type=float, nargs="+", help="learning rates (default: 1e-3 3e-4)")
@@ -435,6 +448,11 @@ def build_parser() -> argparse.ArgumentParser:
     mpnn.add_argument("--patience", type=int, help="epochs without improvement (default: 20)")
     mpnn.add_argument("--batch-size", type=int, help="molecules per step (default: 64)")
     mpnn.add_argument("--device", help="cpu, mps or cuda (default: the best available)")
+    mpnn.add_argument(
+        "--joint",
+        action="store_true",
+        help="one network for every temperature, instead of one per temperature",
+    )
     train.set_defaults(func=_cmd_models_train)
 
     listing = models_sub.add_parser("list", help="show trained models and their test scores")
