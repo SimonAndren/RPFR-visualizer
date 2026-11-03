@@ -103,6 +103,11 @@ class EmpiricalModel(ABC):
         self.meta: dict[str, Any] = {}
 
     @property
+    def complete(self) -> bool:
+        """Whether the model predicts the whole grid (False for a partial worker's share)."""
+        return True
+
+    @property
     def temperatures(self) -> tuple[float, ...]:
         return tuple(float(t) for t in self.meta.get("temperatures", ()))
 

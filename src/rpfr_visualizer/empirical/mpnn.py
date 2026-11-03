@@ -33,6 +33,7 @@ from __future__ import annotations
 import hashlib
 import time
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -88,6 +89,23 @@ def _data_fingerprint(graphs: GraphTable, train: np.ndarray, val: np.ndarray) ->
         digest.update(b"|")
     digest.update(repr(tuple(graphs.temperatures)).encode())
     return digest.hexdigest()[:16]
+
+
+@contextmanager
+def _locked(checkpoint: Path):
+    """Hold an exclusive lock beside *checkpoint* (no-op where flock is missing)."""
+    try:
+        import fcntl
+    except ImportError:  # pragma: no cover - Windows
+        yield
+        return
+    checkpoint.parent.mkdir(parents=True, exist_ok=True)
+    with open(checkpoint.with_name(checkpoint.name + ".lock"), "w") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
 
 
 def _nearest_column(temperatures: Sequence[float], temperature: float) -> int:
@@ -171,6 +189,7 @@ class MPNNModel(GraphTableModel):
         per_temperature: bool = True,
         warm_start: bool = False,
         anchors: Sequence[float] = (),
+        temperature_range: tuple[float, float] | None = None,
         checkpoint: Path | str | None = None,
     ) -> None:
         """Train, tune and select every network on *train* and *val*.
@@ -187,6 +206,11 @@ class MPNNModel(GraphTableModel):
                 still stopped and selected on its own validation score.
             anchors: Temperatures (K) trained from scratch when warm-starting,
                 each taken to its nearest grid point. Default: the lowest.
+            temperature_range: Train only the grid temperatures in this
+                closed interval (K), leaving the rest to another worker. Run
+                several workers on disjoint ranges with the same checkpoint;
+                each merges into it under a lock, and the model is complete
+                once every range is done.
             checkpoint: Written after each network; if it exists when training
                 starts, its finished networks are kept and only the rest are
                 trained. It must come from the same training and validation
@@ -223,6 +247,7 @@ class MPNNModel(GraphTableModel):
             "per_temperature": per_temperature,
             "warm_start": warm_start,
             "anchors": [float(t) for t in anchors],
+            "temperature_range": list(temperature_range) if temperature_range else None,
         }
         self.meta["temperatures"] = list(graphs.temperatures)
         self.meta["training"] = {
@@ -239,13 +264,29 @@ class MPNNModel(GraphTableModel):
         }
 
         done = self._resume(checkpoint, say) if checkpoint is not None else {}
+        lo, hi = temperature_range if temperature_range is not None else (-np.inf, np.inf)
+        mine = [c for c, t in enumerate(graphs.temperatures) if lo <= t <= hi]
+        if not mine:
+            raise ValueError(f"No grid temperature in {temperature_range}")
         order: list[tuple[tuple[int, ...], tuple[int, ...] | None]]
         if per_temperature and warm_start:
-            roots = [_nearest_column(graphs.temperatures, t) for t in anchors] or [0]
-            plan = warm_start_plan(n_temps, roots, [c for (c,) in done])
-            order = [((c,), (p,) if p is not None else None) for c, p in plan]
+            # Plan on this worker's stretch of the grid only, so every parent
+            # is one this worker trains or one already finished in it.
+            first, last = mine[0], mine[-1]
+            roots = [
+                c - first
+                for c in (_nearest_column(graphs.temperatures, t) for t in anchors)
+                if first <= c <= last
+            ]
+            done_here = [c - first for (c,) in done if first <= c <= last]
+            plan = warm_start_plan(last - first + 1, roots or ([] if done_here else [0]), done_here)
+            order = [((c + first,), (p + first,) if p is not None else None) for c, p in plan]
         else:
-            order = [(columns, None) for columns in groups if columns not in done]
+            order = [
+                (columns, None)
+                for columns in groups
+                if columns not in done and set(columns) <= set(mine)
+            ]
         finished = dict(done)
         n_grid = len(hidden) * len(layers) * len(lr)
         say(f"  device {run_on}; {len(groups)} networks x {n_grid} settings; {len(done)} resumed")
@@ -327,20 +368,46 @@ class MPNNModel(GraphTableModel):
                 record={**chosen, "search": trials},
             )
             trained += 1
-            self.networks = [finished[c] for c in groups if c in finished]
             if checkpoint is not None:
-                self._update_meta()
-                self._write(Path(checkpoint))
+                finished = self._save_shared(Path(checkpoint), finished, groups, say)
             elapsed = time.monotonic() - started
             left = len(order) - trained
             say(
                 f"{label}done; {trained} trained in {elapsed / 3600:.2f} h, "
                 f"about {elapsed / trained * left / 3600:.1f} h to go"
             )
+        if checkpoint is not None:
+            # Pick up what other workers finished since this one started.
+            with _locked(Path(checkpoint)):
+                finished = {**self._resume(checkpoint, say, quiet=True), **finished}
         self.networks = [finished[c] for c in groups if c in finished]
         self._update_meta()
+        if not self.complete:
+            missing = [f"{graphs.temperatures[c]:g}" for (c,) in groups if (c,) not in finished]
+            say(f"  {len(missing)} temperatures are left for other workers: {', '.join(missing)} K")
 
-    def _resume(self, checkpoint: Path | str, say: Callable[[str], None]) -> dict:
+    def _save_shared(
+        self,
+        checkpoint: Path,
+        finished: dict[tuple[int, ...], TemperatureNetwork],
+        groups: Sequence[tuple[int, ...]],
+        say: Callable[[str], None],
+    ) -> dict[tuple[int, ...], TemperatureNetwork]:
+        """Merge *finished* with the checkpoint on disk and write it back, under a lock.
+
+        Other workers on other temperature ranges write the same file, so it is
+        re-read first; this worker's networks win for its own columns.
+        """
+        with _locked(checkpoint):
+            merged = {**self._resume(checkpoint, say, quiet=True), **finished}
+            self.networks = [merged[c] for c in groups if c in merged]
+            self._update_meta()
+            self._write(checkpoint)
+        return merged
+
+    def _resume(
+        self, checkpoint: Path | str, say: Callable[[str], None], *, quiet: bool = False
+    ) -> dict:
         """The finished networks of *checkpoint*, by columns, if it fits this run."""
         path = Path(checkpoint)
         if not path.exists():
@@ -365,7 +432,7 @@ class MPNNModel(GraphTableModel):
         if tuple(prior.elements) != self.elements:
             raise ValueError(f"{path} has heads for {prior.elements}, this run {self.elements}")
         for key in ("hidden", "layers", "lr", "max_epochs", "patience", "batch_size"):
-            if theirs.get(key) != mine[key]:
+            if not quiet and theirs.get(key) != mine[key]:
                 say(f"  note: {path.name} used {key}={theirs.get(key)}, this run {mine[key]}")
         return {network.columns: network for network in prior.networks}
 

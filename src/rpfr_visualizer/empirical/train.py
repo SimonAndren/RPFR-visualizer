@@ -129,6 +129,11 @@ def train_model(
     else:  # pragma: no cover - _table_kind already matched the two
         raise AssertionError(kind)
 
+    if not model.complete:
+        # A worker that trained only part of the grid: another worker finishes
+        # the model, and scores it then.
+        return model
+
     def n_sites(part: np.ndarray) -> int:
         if isinstance(table, GraphTable):
             return int(table.usable()[table.atoms_of(part)].sum())
@@ -230,6 +235,9 @@ def train_all(
             options=fit_options,
             log=log,
         )
+        if not model.complete:
+            log(f"{kind}: this worker's part is done; the last worker to finish saves the model")
+            continue
         path = model.save(out / f"{model.name}.npz")
         log(format_scores(model.meta))
         log(f"saved {path}")

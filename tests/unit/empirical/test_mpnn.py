@@ -284,6 +284,74 @@ def test_warm_started_networks_start_from_their_neighbour(demo_graphs):
     assert sum(init == "scratch" for init in inits.values()) == 1
 
 
+def test_workers_on_disjoint_ranges_complete_one_shared_checkpoint(demo_graphs, tmp_path):
+    table, train, val = demo_graphs
+    temps = table.temperatures
+    checkpoint = tmp_path / "mpnn.checkpoint"
+    low, high = (temps[0], temps[5]), (temps[6], temps[-1])
+
+    messages = []
+    first = MPNNModel()
+    first.fit(
+        table,
+        train,
+        val,
+        temperature_range=low,
+        checkpoint=checkpoint,
+        log=messages.append,
+        warm_start=True,
+        **TINY,
+    )
+    assert not first.complete
+    assert any("left for other workers" in m for m in messages)
+    assert sorted(c for n in first.networks for c in n.columns) == list(range(6))
+
+    second = MPNNModel()
+    second.fit(
+        table,
+        train,
+        val,
+        temperature_range=high,
+        checkpoint=checkpoint,
+        warm_start=True,
+        anchors=[temps[-1]],
+        **TINY,
+    )
+    assert second.complete
+    for before, after in zip(first.networks, second.networks[:6], strict=True):
+        assert before.columns == after.columns
+        for name, weights in before.state.items():
+            np.testing.assert_array_equal(weights, after.state[name])
+    inits = {n.columns[0]: n.record["init"] for n in second.networks}
+    assert inits[len(temps) - 1] == "scratch" and inits[6] != "scratch"
+
+
+def test_train_all_saves_only_once_every_worker_is_done(synthetic_h5_path, tmp_path):
+    pytest.importorskip("torch")
+    from rpfr_visualizer.io.schema import TEMPERATURES_K
+
+    split = split_hdf5(synthetic_h5_path, n_train=1, n_test=1)
+    cut = TEMPERATURES_K[6]
+
+    def run(lo, hi):
+        options = {**TINY, "temperature_range": (lo, hi)}
+        return train_all(
+            ["mpnn"],
+            synthetic_h5_path,
+            split,
+            tmp_path,
+            log=lambda _m: None,
+            options={"mpnn": options},
+        )
+
+    assert run(0.0, cut) == []
+    assert (tmp_path / "mpnn.checkpoint").exists()
+    assert not (tmp_path / "mpnn.npz").exists()
+    (path,) = run(cut + 1e-6, 1e9)
+    assert load_model(path).meta["test"]
+    assert not (tmp_path / "mpnn.checkpoint").exists()
+
+
 class _Interrupt(Exception):
     pass
 

@@ -193,6 +193,8 @@ def _cmd_models_train(args: argparse.Namespace) -> int:
     }
     if args.joint:
         mpnn["per_temperature"] = False
+    if args.temperature_range is not None:
+        mpnn["temperature_range"] = tuple(args.temperature_range)
     if args.warm_start is not None:
         mpnn["warm_start"] = True
         mpnn["anchors"] = args.warm_start
@@ -455,6 +457,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--joint",
         action="store_true",
         help="one network for every temperature, instead of one per temperature",
+    )
+    mpnn.add_argument(
+        "--temperature-range",
+        type=float,
+        nargs=2,
+        metavar=("LO", "HI"),
+        help="train only the grid temperatures in [LO, HI] K; run more workers with other "
+        "ranges and the same --out to train in parallel",
     )
     mpnn.add_argument(
         "--warm-start",
