@@ -190,6 +190,7 @@ class MPNNModel(GraphTableModel):
         warm_start: bool = False,
         anchors: Sequence[float] = (),
         temperature_range: tuple[float, float] | None = None,
+        min_delta: float = 0.0,
         checkpoint: Path | str | None = None,
     ) -> None:
         """Train, tune and select every network on *train* and *val*.
@@ -206,6 +207,8 @@ class MPNNModel(GraphTableModel):
                 still stopped and selected on its own validation score.
             anchors: Temperatures (K) trained from scratch when warm-starting,
                 each taken to its nearest grid point. Default: the lowest.
+            min_delta: Relative validation improvement that resets *patience*
+                (0.005 is half a percent); the best epoch is kept regardless.
             temperature_range: Train only the grid temperatures in this
                 closed interval (K), leaving the rest to another worker. Run
                 several workers on disjoint ranges with the same checkpoint;
@@ -242,6 +245,7 @@ class MPNNModel(GraphTableModel):
             "lr": [float(r) for r in lr],
             "max_epochs": max_epochs,
             "patience": patience,
+            "min_delta": min_delta,
             "batch_size": batch_size,
             "seed": seed,
             "per_temperature": per_temperature,
@@ -339,6 +343,7 @@ class MPNNModel(GraphTableModel):
                             log=log,
                             label=label,
                             init_state=start_from.state if start_from is not None else None,
+                            min_delta=min_delta,
                         )
                         trial = {
                             "hidden": int(h),
@@ -348,6 +353,7 @@ class MPNNModel(GraphTableModel):
                             "best_epoch": run.best_epoch,
                             "epochs": run.epochs,
                             "seconds": round(run.seconds, 1),
+                            "min_delta": min_delta,
                             "init": "scratch"
                             if start_from is None
                             else "T="

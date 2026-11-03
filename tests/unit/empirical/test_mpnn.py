@@ -352,6 +352,15 @@ def test_train_all_saves_only_once_every_worker_is_done(synthetic_h5_path, tmp_p
     assert not (tmp_path / "mpnn.checkpoint").exists()
 
 
+def test_min_delta_stops_a_creeping_plateau(demo_graphs):
+    table, train, val = demo_graphs
+    options = {**TINY, "max_epochs": 30, "patience": 2, "lr": (1e-4,)}
+    model = MPNNModel()
+    # No improvement can be 100% of the score, so every epoch after the first is stale.
+    model.fit(table, train, val, min_delta=1.0, **options)
+    assert all(n.record["epochs"] == 3 for n in model.networks)
+
+
 class _Interrupt(Exception):
     pass
 

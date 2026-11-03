@@ -186,6 +186,7 @@ def _cmd_models_train(args: argparse.Namespace) -> int:
             ("lr", args.lr),
             ("max_epochs", args.max_epochs),
             ("patience", args.patience),
+            ("min_delta", args.min_delta),
             ("batch_size", args.batch_size),
             ("device", args.device),
         )
@@ -451,6 +452,11 @@ def build_parser() -> argparse.ArgumentParser:
     mpnn.add_argument("--lr", type=float, nargs="+", help="learning rates (default: 1e-3 3e-4)")
     mpnn.add_argument("--max-epochs", type=int, help="epoch limit per run (default: 200)")
     mpnn.add_argument("--patience", type=int, help="epochs without improvement (default: 20)")
+    mpnn.add_argument(
+        "--min-delta",
+        type=float,
+        help="relative validation improvement that resets --patience (default: 0, any)",
+    )
     mpnn.add_argument("--batch-size", type=int, help="molecules per step (default: 64)")
     mpnn.add_argument("--device", help="cpu, mps or cuda (default: the best available)")
     mpnn.add_argument(

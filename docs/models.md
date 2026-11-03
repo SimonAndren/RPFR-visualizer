@@ -114,6 +114,15 @@ subsample, warm-started networks stopped after 31–68 epochs instead of running
 all 80, and reached a lower validation error (0.107–0.117 against 0.124–0.129
 standard deviations).
 
+To train in parallel, start several `models train mpnn` workers with the same
+`--out` and disjoint `--temperature-range LO HI`, for example one on the GPU
+for the low temperatures and one with `--device cpu` for the high ones. They
+share one checkpoint: each worker merges its networks into it under a file
+lock, and only the worker that finishes the last temperature scores the model
+and writes `mpnn.npz`. On an M1 Pro the GPU worker keeps the GPU busy with
+small kernels, so a second GPU worker gains little, while a CPU worker trains
+at about 60% of the GPU's speed.
+
 Training on the full file still takes hours. After each temperature's network is
 finished, the model so far is written to `<out>/mpnn.checkpoint`. If the run
 is interrupted, run the same `models train mpnn` command again: it keeps the
@@ -140,7 +149,7 @@ models. An `mpnn.npz` file is then left out of the **β from** menu, and
 `models list` says why. Training uses CUDA or Apple's MPS when available and
 the CPU otherwise. `models train` takes options for the grid and the run:
 `--hidden`, `--layers`, `--lr`, `--max-epochs`, `--patience`, `--batch-size`
-`--device`, `--joint` and `--warm-start`. On the 1% subsample the network is small enough that
+`--device`, `--joint`, `--warm-start` and `--temperature-range`. On the 1% subsample the network is small enough that
 `--device cpu` is about twice as fast as MPS.
 
 ### Planned

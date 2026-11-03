@@ -174,6 +174,7 @@ def train_run(
     label: str = "",
     log_every: float = 60.0,
     init_state: dict[str, np.ndarray] | None = None,
+    min_delta: float = 0.0,
 ) -> RunResult:
     """Train one network, early-stopping on the validation molecules.
 
@@ -185,6 +186,10 @@ def train_run(
         weight: Per table atom, whether it counts towards the loss and score.
         element: Head index per table atom, -1 for an element with no head.
         init_state: Weights to start from instead of a random initialisation.
+        min_delta: Relative improvement in the validation score that counts
+            as progress for *patience*. The best weights are kept on any
+            improvement, but a plateau creeping down by a fraction of a
+            percent no longer keeps a run going to *max_epochs*.
     """
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
@@ -208,6 +213,7 @@ def train_run(
         state=copy.deepcopy(net.state_dict()), best_epoch=0, epochs=0, val_score=math.inf
     )
     stale = 0
+    progress_mark = math.inf
     started = last_log = time.monotonic()
     for epoch in range(1, max_epochs + 1):
         net.train()
@@ -229,6 +235,8 @@ def train_run(
         if score < best.val_score:
             best.val_score, best.best_epoch = score, epoch
             best.state = {k: v.detach().cpu().clone() for k, v in net.state_dict().items()}
+        if progress_mark == math.inf or score < progress_mark * (1.0 - min_delta):
+            progress_mark = score
             stale = 0
         else:
             stale += 1
