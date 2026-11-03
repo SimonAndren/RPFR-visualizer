@@ -193,6 +193,9 @@ def _cmd_models_train(args: argparse.Namespace) -> int:
     }
     if args.joint:
         mpnn["per_temperature"] = False
+    if args.warm_start is not None:
+        mpnn["warm_start"] = True
+        mpnn["anchors"] = args.warm_start
 
     def log(message: str) -> None:
         # Flushed, so a run logged to a file can be followed while it trains.
@@ -452,6 +455,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--joint",
         action="store_true",
         help="one network for every temperature, instead of one per temperature",
+    )
+    mpnn.add_argument(
+        "--warm-start",
+        type=float,
+        nargs="*",
+        metavar="K",
+        help="train these temperatures from scratch (default: the lowest), then start every "
+        "other one from its trained grid neighbour's weights",
     )
     train.set_defaults(func=_cmd_models_train)
 

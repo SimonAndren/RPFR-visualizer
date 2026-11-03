@@ -90,6 +90,35 @@ def _data_fingerprint(graphs: GraphTable, train: np.ndarray, val: np.ndarray) ->
     return digest.hexdigest()[:16]
 
 
+def _nearest_column(temperatures: Sequence[float], temperature: float) -> int:
+    return int(np.argmin(np.abs(np.asarray(temperatures, dtype=float) - temperature)))
+
+
+def warm_start_plan(
+    n_columns: int, anchors: Sequence[int], done: Sequence[int] = ()
+) -> list[tuple[int, int | None]]:
+    """The order to train grid columns in, and which column each starts from.
+
+    Anchors not yet done come first, from scratch (parent None). Then the
+    trained set grows one grid step at a time outward from every anchor and
+    every done column, each new column starting from its trained neighbour.
+    """
+    trained = set(done)
+    order: list[tuple[int, int | None]] = [(a, None) for a in sorted(set(anchors) - trained)]
+    trained |= set(anchors)
+    frontier = sorted(trained)
+    while frontier:
+        grown = []
+        for column in frontier:
+            for neighbour in (column - 1, column + 1):
+                if 0 <= neighbour < n_columns and neighbour not in trained:
+                    trained.add(neighbour)
+                    order.append((neighbour, column))
+                    grown.append(neighbour)
+        frontier = grown
+    return order
+
+
 def _summary(values: Sequence[Any]) -> Any:
     """One value if every network agrees, else the distinct values joined by '/'."""
     distinct = list(dict.fromkeys(values))
@@ -140,6 +169,8 @@ class MPNNModel(GraphTableModel):
         seed: int = 0,
         device: str | None = None,
         per_temperature: bool = True,
+        warm_start: bool = False,
+        anchors: Sequence[float] = (),
         checkpoint: Path | str | None = None,
     ) -> None:
         """Train, tune and select every network on *train* and *val*.
@@ -147,6 +178,15 @@ class MPNNModel(GraphTableModel):
         Args:
             per_temperature: One network per grid temperature (the default), or
                 one network for the whole grid.
+            warm_start: Train the *anchors* from scratch, then every other
+                temperature starting from the weights of its already-trained
+                grid neighbour (same hidden size and layers), working outward
+                from the anchors and from any resumed networks. Neighbouring
+                temperatures have nearly the same standardised target, so a
+                warm start converges in far fewer epochs; each network is
+                still stopped and selected on its own validation score.
+            anchors: Temperatures (K) trained from scratch when warm-starting,
+                each taken to its nearest grid point. Default: the lowest.
             checkpoint: Written after each network; if it exists when training
                 starts, its finished networks are kept and only the rest are
                 trained. It must come from the same training and validation
@@ -181,6 +221,8 @@ class MPNNModel(GraphTableModel):
             "batch_size": batch_size,
             "seed": seed,
             "per_temperature": per_temperature,
+            "warm_start": warm_start,
+            "anchors": [float(t) for t in anchors],
         }
         self.meta["temperatures"] = list(graphs.temperatures)
         self.meta["training"] = {
@@ -197,18 +239,25 @@ class MPNNModel(GraphTableModel):
         }
 
         done = self._resume(checkpoint, say) if checkpoint is not None else {}
-        self.networks = []
+        order: list[tuple[tuple[int, ...], tuple[int, ...] | None]]
+        if per_temperature and warm_start:
+            roots = [_nearest_column(graphs.temperatures, t) for t in anchors] or [0]
+            plan = warm_start_plan(n_temps, roots, [c for (c,) in done])
+            order = [((c,), (p,) if p is not None else None) for c, p in plan]
+        else:
+            order = [(columns, None) for columns in groups if columns not in done]
+        finished = dict(done)
         n_grid = len(hidden) * len(layers) * len(lr)
         say(f"  device {run_on}; {len(groups)} networks x {n_grid} settings; {len(done)} resumed")
+        if per_temperature and warm_start:
+            scratch = [graphs.temperatures[c] for (c,), p in order if p is None]
+            say(f"  from scratch first: {', '.join(f'{t:g} K' for t in scratch) or 'none'}")
         started = time.monotonic()
         trained = 0
-        for g, columns in enumerate(groups):
-            if columns in done:
-                self.networks.append(done[columns])
-                continue
+        for columns, parent in order:
             temps = ", ".join(f"{graphs.temperatures[c]:g}" for c in columns[:3])
             temps += " ..." if len(columns) > 3 else ""
-            label = f"[{g + 1}/{len(groups)}] T={temps} K "
+            label = f"[{trained + 1}/{len(order)}] T={temps} K "
             cols = list(columns)
             y_train, i_train = graphs.y[train_atoms][:, cols], index[train_atoms]
             mean = np.stack([y_train[i_train == k].mean(axis=0) for k in range(len(self.elements))])
@@ -218,10 +267,17 @@ class MPNNModel(GraphTableModel):
             z = np.where(weight[:, None], (y - mean[safe]) / std[safe], 0.0)
             z = np.nan_to_num(z).astype(np.float32)
 
+            previous = finished[parent] if parent is not None else None
             trials: list[dict[str, Any]] = []
             best: tuple[Any, dict[str, Any]] | None = None
             for h in hidden:
                 for n_layers in layers:
+                    start_from = (
+                        previous
+                        if previous is not None
+                        and (previous.hidden, previous.layers) == (int(h), int(n_layers))
+                        else None
+                    )
                     for rate in lr:
                         run = tm.train_run(
                             graphs,
@@ -241,6 +297,7 @@ class MPNNModel(GraphTableModel):
                             device=run_on,
                             log=log,
                             label=label,
+                            init_state=start_from.state if start_from is not None else None,
                         )
                         trial = {
                             "hidden": int(h),
@@ -250,33 +307,37 @@ class MPNNModel(GraphTableModel):
                             "best_epoch": run.best_epoch,
                             "epochs": run.epochs,
                             "seconds": round(run.seconds, 1),
+                            "init": "scratch"
+                            if start_from is None
+                            else "T="
+                            + ",".join(f"{graphs.temperatures[c]:g}" for c in start_from.columns),
                         }
                         trials.append(trial)
                         if best is None or run.val_score < best[1]["val_score"]:
                             best = (run, trial)
             assert best is not None
             run, chosen = best
-            self.networks.append(
-                TemperatureNetwork(
-                    columns=columns,
-                    hidden=chosen["hidden"],
-                    layers=chosen["layers"],
-                    mean=mean,
-                    std=std,
-                    state={k: v.numpy().astype(np.float32) for k, v in run.state.items()},
-                    record={**chosen, "search": trials},
-                )
+            finished[columns] = TemperatureNetwork(
+                columns=columns,
+                hidden=chosen["hidden"],
+                layers=chosen["layers"],
+                mean=mean,
+                std=std,
+                state={k: v.numpy().astype(np.float32) for k, v in run.state.items()},
+                record={**chosen, "search": trials},
             )
             trained += 1
+            self.networks = [finished[c] for c in groups if c in finished]
             if checkpoint is not None:
                 self._update_meta()
                 self._write(Path(checkpoint))
             elapsed = time.monotonic() - started
-            left = sum(1 for c in groups[g + 1 :] if c not in done)
+            left = len(order) - trained
             say(
                 f"{label}done; {trained} trained in {elapsed / 3600:.2f} h, "
                 f"about {elapsed / trained * left / 3600:.1f} h to go"
             )
+        self.networks = [finished[c] for c in groups if c in finished]
         self._update_meta()
 
     def _resume(self, checkpoint: Path | str, say: Callable[[str], None]) -> dict:
@@ -407,4 +468,11 @@ class MPNNModel(GraphTableModel):
             )
 
 
-__all__ = ["HIDDEN", "LAYERS", "LEARNING_RATES", "MPNNModel", "TemperatureNetwork"]
+__all__ = [
+    "HIDDEN",
+    "LAYERS",
+    "LEARNING_RATES",
+    "MPNNModel",
+    "TemperatureNetwork",
+    "warm_start_plan",
+]

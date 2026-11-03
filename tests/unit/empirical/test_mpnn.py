@@ -21,6 +21,7 @@ from rpfr_visualizer.empirical import (
 )
 from rpfr_visualizer.empirical.base import MODEL_FORMAT
 from rpfr_visualizer.empirical.graphs import BOND_TYPES
+from rpfr_visualizer.empirical.mpnn import warm_start_plan
 from rpfr_visualizer.io.loader import QM9sDataset
 
 #: Small enough to train in a second or two on a CPU.
@@ -250,6 +251,37 @@ def test_joint_mode_trains_one_network_for_the_grid(demo_graphs):
     assert len(model.networks) == 1
     assert model.networks[0].columns == tuple(range(len(table.temperatures)))
     assert model.complete
+
+
+def test_warm_start_plan_grows_outward_from_anchors():
+    plan = warm_start_plan(8, anchors=[2, 6])
+    assert plan[:2] == [(2, None), (6, None)]
+    assert sorted(c for c, _p in plan) == list(range(8))
+    for column, parent in plan[2:]:
+        assert abs(column - parent) == 1
+        assert parent in [c for c, _p in plan[: plan.index((column, parent))]]
+    # Columns between two anchors start from the nearer one.
+    assert dict(plan)[3] == 2 and dict(plan)[5] == 6
+
+
+def test_warm_start_plan_treats_finished_columns_as_roots():
+    plan = warm_start_plan(5, anchors=[3], done=[0])
+    assert plan[0] == (3, None)
+    assert dict(plan)[1] == 0
+    assert 0 not in dict(plan)
+
+
+def test_warm_started_networks_start_from_their_neighbour(demo_graphs):
+    table, train, val = demo_graphs
+    model = MPNNModel()
+    anchor = table.temperatures[5]
+    model.fit(table, train, val, warm_start=True, anchors=[anchor], **TINY)
+    assert model.complete
+    inits = {n.columns[0]: n.record["init"] for n in model.networks}
+    assert inits[5] == "scratch"
+    assert inits[6] == f"T={table.temperatures[5]:g}"
+    assert inits[4] == f"T={table.temperatures[5]:g}"
+    assert sum(init == "scratch" for init in inits.values()) == 1
 
 
 class _Interrupt(Exception):

@@ -173,6 +173,7 @@ def train_run(
     log: Callable[[str], None] | None = None,
     label: str = "",
     log_every: float = 60.0,
+    init_state: dict[str, np.ndarray] | None = None,
 ) -> RunResult:
     """Train one network, early-stopping on the validation molecules.
 
@@ -183,6 +184,7 @@ def train_run(
         z: Standardised target per table atom (zeros where unusable).
         weight: Per table atom, whether it counts towards the loss and score.
         element: Head index per table atom, -1 for an element with no head.
+        init_state: Weights to start from instead of a random initialisation.
     """
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
@@ -193,7 +195,10 @@ def train_run(
         layers=layers,
         n_elements=n_elements,
         n_outputs=z.shape[1],
-    ).to(device)
+    )
+    if init_state is not None:
+        net.load_state_dict({k: torch.from_numpy(v.copy()) for k, v in init_state.items()})
+    net = net.to(device)
     optimiser = torch.optim.Adam(net.parameters(), lr=lr)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
         optimiser, factor=0.5, patience=max(1, patience // 3)
