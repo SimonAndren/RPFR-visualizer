@@ -102,7 +102,19 @@ one setting (for example `--hidden 128 --layers 4 --lr 1e-3`), so validation
 selects only the stopping epoch: the full default grid for every temperature
 would take months.
 
-Training on the full file takes days. After each temperature's network is
+Training every network from scratch on the full file takes about 16 minutes
+per temperature, about 19 hours for the 72. `--warm-start 100 300 600` is
+faster: the networks nearest those temperatures are trained from scratch, then
+the rest are trained outward along the grid, each starting from its trained
+neighbour's weights. Neighbouring temperatures have nearly the same
+standardised target, so a warm start converges in far fewer epochs. Each
+network is still stopped and selected on its own validation score, and the
+model file records where each one started. On five temperatures of the 1%
+subsample, warm-started networks stopped after 31–68 epochs instead of running
+all 80, and reached a lower validation error (0.107–0.117 against 0.124–0.129
+standard deviations).
+
+Training on the full file still takes hours. After each temperature's network is
 finished, the model so far is written to `<out>/mpnn.checkpoint`. If the run
 is interrupted, run the same `models train mpnn` command again: it keeps the
 finished networks and trains only the rest. It refuses a checkpoint made from
@@ -128,7 +140,7 @@ models. An `mpnn.npz` file is then left out of the **β from** menu, and
 `models list` says why. Training uses CUDA or Apple's MPS when available and
 the CPU otherwise. `models train` takes options for the grid and the run:
 `--hidden`, `--layers`, `--lr`, `--max-epochs`, `--patience`, `--batch-size`
-`--device` and `--joint`. On the 1% subsample the network is small enough that
+`--device`, `--joint` and `--warm-start`. On the 1% subsample the network is small enough that
 `--device cpu` is about twice as fast as MPS.
 
 ### Planned
