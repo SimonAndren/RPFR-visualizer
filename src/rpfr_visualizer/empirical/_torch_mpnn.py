@@ -141,15 +141,17 @@ class RunResult:
 
 
 def _val_score(pred: np.ndarray, z: np.ndarray, weight: np.ndarray, element: np.ndarray) -> float:
-    """Mean absolute error in standard deviations, averaged over elements.
+    """Root-mean-square error in standard deviations, averaged over elements.
 
-    Averaging per element keeps the score from being all hydrogen, the same
-    reason the baselines tune each element separately.
+    The target is standardised per element and temperature, so this is the
+    square root of the unexplained variance fraction -- the same criterion the
+    baselines tune by, and the quantity the MSE loss minimises. Averaging per
+    element keeps the score from being all hydrogen.
     """
     scores = []
     for e in np.unique(element[weight]):
         mask = weight & (element == e)
-        scores.append(float(np.abs(pred[mask] - z[mask]).mean()))
+        scores.append(float(np.sqrt(((pred[mask] - z[mask]) ** 2).mean())))
     return float(np.mean(scores)) if scores else math.inf
 
 

@@ -119,3 +119,29 @@ def test_gui_route_switches_source(synthetic_h5_path: Path, tmp_path: Path, mode
     assert (status, state["beta_source"]) == (200, "cluster_mean")
     status, _payload = call("POST", "/api/state", {"beta_source": "dataset"})
     assert status >= 400
+
+
+def test_a_model_puts_sigma_in_the_table_csv_and_note(
+    controller: ExplorerController, models_dir: Path
+) -> None:
+    """Under a model each site shows ±σ and its match radius; on the dataset, neither."""
+    from rpfr_visualizer.empirical import DatasetSplit
+    from rpfr_visualizer.gui.download import download_rows
+    from rpfr_visualizer.gui.render import render_fragment
+
+    key = DatasetSplit.load(models_dir / "split.json").test[0]
+    controller.state.element = "H"  # the test molecule's trained element
+    controller.load(key)
+    table = render_fragment(controller)["panes"][0]["table"]
+    assert "±σ" not in table
+    rows = download_rows(controller, "molecule")
+    assert rows and all(r["beta_sigma_permil"] == r["match_radius"] == "" for r in rows)
+
+    controller.use_beta_source("cluster_mean")
+    table = render_fragment(controller)["panes"][0]["table"]
+    assert "±σ ‰" in table
+    rows = download_rows(controller, "molecule")
+    assert rows and all(float(r["beta_sigma_permil"]) >= 0 for r in rows)
+    assert {r["match_radius"] for r in rows} <= {"0", "1", "2", "3", "4", "5"}
+    assert "Test σ" in controller.beta_source_note()
+    assert "match radius" in controller.beta_source_note()

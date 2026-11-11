@@ -62,6 +62,12 @@ CSV_COLUMNS: tuple[str, ...] = (
     #: from the file or predicted. Without it a model export and a dataset
     #: export are indistinguishable files.
     "beta_source",
+    #: Under a model: σ of the predicted ``1000 ln β`` (‰) at this temperature,
+    #: the validation RMSE for this element and match radius. Empty for dft.
+    "beta_sigma_permil",
+    #: Under a model: the widest local-environment radius (0-5) seen in
+    #: training, which *beta_sigma_permil* was looked up by.
+    "match_radius",
 )
 
 #: How many temperatures one export may cover. The cost is one analysis per
@@ -356,7 +362,13 @@ def _row(
     stored = sites_by_index.get(site.atom_index)
     local = ""
     beta = ""
+    sigma = ""
+    radius = ""
     if stored is not None:
+        found = stored.sigma_at(temperature) if stored.beta_sigma else None
+        sigma = _fmt(found) if found is not None else ""
+        if stored.match_radius is not None and stored.match_radius >= 0:
+            radius = str(int(stored.match_radius))
         local = next((fp for fp in stored.local_smiles if fp), "")
         try:
             beta = _fmt(stored.beta_at(temperature, warn=False, method=state.beta_method))
@@ -381,6 +393,8 @@ def _row(
         "reference_mode": (state.reference_mode if state.needs_reference() else ""),
         "local_smiles": local,
         "beta_source": getattr(loaded.molecule, "source", "") or "dataset",
+        "beta_sigma_permil": sigma,
+        "match_radius": radius,
     }
 
 

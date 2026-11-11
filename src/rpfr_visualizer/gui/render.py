@@ -134,6 +134,7 @@ def _molecule_pane(controller: ExplorerController, payload: Any, *, slot: str) -
         show_hydrogens=state.show_hydrogens,
         quantity_kind=view.display_kind,
         highlight_atom_index=highlight,
+        temperature=float(state.temperature),
     )
     return pane
 

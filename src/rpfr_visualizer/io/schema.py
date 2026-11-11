@@ -98,6 +98,13 @@ class SiteRecord:
     atom_hybridization: str | None = None
     bond_order: list[str] | None = None
     coordinates: tuple[float, float, float] | None = None
+    #: Under a model: σ of the predicted ``1000 ln β`` (‰) at each temperature,
+    #: the validation RMSE for sites of this element and match radius. None for
+    #: dataset values.
+    beta_sigma: tuple[float, ...] | None = None
+    #: Under a model: the widest local-environment radius seen in training
+    #: (0-5), or -1 without descriptors. None for dataset values.
+    match_radius: int | None = None
 
     def beta_at(
         self,
@@ -122,6 +129,22 @@ class SiteRecord:
             warn=warn,
             method=method,
         )
+
+    def sigma_at(self, temperature: float) -> float | None:
+        """σ of the predicted ``1000 ln β`` (‰) at *temperature*, or None.
+
+        Linear in T between grid points: σ varies smoothly along the grid, and
+        it is an error bar, not a value to fit.
+        """
+        if not self.beta_sigma:
+            return None
+        import numpy as np
+
+        temps = np.asarray(self.temperatures, dtype=float)
+        sigma = np.asarray(self.beta_sigma, dtype=float)
+        order = np.argsort(temps)
+        value = float(np.interp(temperature, temps[order], sigma[order]))
+        return value if np.isfinite(value) else None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to a flat dictionary."""

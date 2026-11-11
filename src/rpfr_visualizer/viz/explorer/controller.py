@@ -35,7 +35,7 @@ from rpfr_visualizer.analysis.reference import (
     StandardReference,
 )
 from rpfr_visualizer.analysis.temperature import beta_curve, grid_index
-from rpfr_visualizer.empirical.store import ModelStore, apply_model
+from rpfr_visualizer.empirical.store import ModelStore
 from rpfr_visualizer.io.molecule_index import MoleculeIndex, build_or_load_index, index_cache_path
 from rpfr_visualizer.io.providers import DatasetCatalog, HDF5Provider, MoleculeArrays
 from rpfr_visualizer.viz.colors import quantity_symbol
@@ -292,7 +292,7 @@ class ExplorerController:
         arrays = provider.load_arrays_by_key(key)
         source = self.state.beta_source
         if source != DATASET_SOURCE:
-            molecule = apply_model(molecule, self.models.get(source))
+            molecule = self.models.apply(molecule, source)
             arrays = MoleculeArrays()
         return LoadedMolecule(dataset=self.state.dataset, key=key, molecule=molecule, arrays=arrays)
 
@@ -311,10 +311,15 @@ class ExplorerController:
         label = info.label if info else source
         note = f"β are predicted by the {label} model, not read from the dataset."
         if info is not None:
-            mae = info.test_mae()
-            if mae:
-                parts = ", ".join(f"{el} {v:.2f}" for el, v in mae.items())
-                note += f" Test MAE in 1000 ln β at 298 K (‰): {parts}."
+            sigma = info.test_sigma()
+            if sigma:
+                parts = ", ".join(f"{el} {v:.2f}" for el, v in sigma.items())
+                note += f" Test σ of 1000 ln β at 298 K (‰): {parts}."
+            if info.meta.get("uncertainty"):
+                note += (
+                    " Each site's ± is the validation σ for its element and how much of"
+                    " its environment training saw (match radius R0-R5)."
+                )
         return note + " Clumping and mass-law are not predicted."
 
     # -------------------------------------------------------------- selection

@@ -444,3 +444,30 @@ def test_mpnn_trains_on_the_real_subsample(subsample_h5_path, tmp_path):
     test = load_model(path).meta["test"]
     assert test["C"]["r2_ref"] > 0.5
     assert test["H"]["coverage"] == 1.0
+
+
+def test_graph_predictions_line_up_with_site_rows(trained, synthetic_h5_path):
+    """predict_sites matches a network's atoms to site rows by key and atom index,
+    so an MPNN is scored on exactly the sites the site-table models are."""
+    from rpfr_visualizer.empirical import SiteTable
+    from rpfr_visualizer.empirical.train import predict_sites
+
+    path, split = trained
+    model = load_model(path)
+    keys = [*split.train, *split.val, *split.test]
+    sites = SiteTable.from_hdf5(synthetic_h5_path, keys)
+    graphs = GraphTable.from_hdf5(synthetic_h5_path, list(reversed(keys)))  # other order
+    rows = np.flatnonzero(sites.has_graph)
+    got = predict_sites(model, sites, rows, graphs=graphs)
+
+    dataset = QM9sDataset(synthetic_h5_path)
+    for row, values in zip(rows, got, strict=True):
+        key = sites.molecule_keys[sites.site_molecule[row]]
+        expected = model.predict_molecule(dataset.get_molecule(int(key)))[sites.site_atom[row]]
+        np.testing.assert_allclose(values, expected, rtol=1e-5, atol=1e-6)
+
+
+def test_trained_mpnn_carries_an_uncertainty_table(trained):
+    path, _split = trained
+    unc = load_model(path).meta["uncertainty"]
+    assert unc["strata"] == "element x match radius"

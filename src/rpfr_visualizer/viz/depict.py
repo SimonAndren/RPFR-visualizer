@@ -392,8 +392,14 @@ def format_site_value_table(
     quantity_kind: str = "beta",
     digits: int = 6,
     highlight_atom_index: int | None = None,
+    temperature: float | None = None,
 ) -> str:
-    """Return a plain-text table of per-site enrichment values."""
+    """Return a plain-text table of per-site enrichment values.
+
+    When the sites carry a model's σ (``beta_sigma``) and *temperature* is
+    given, two columns are added: σ of the predicted ``1000 ln β`` in ‰, and
+    the match radius it was looked up by.
+    """
     vals = np.asarray(
         [np.nan if v is None else float(v) for v in values],
         dtype=np.float64,
@@ -405,7 +411,11 @@ def format_site_value_table(
     from rpfr_visualizer.viz.colors import quantity_symbol
 
     kind = quantity_symbol(quantity_kind)
-    lines = [f"site  element  {kind:>12s}   neighbourhood"]
+    with_sigma = temperature is not None and any(
+        getattr(site, "beta_sigma", None) for site in molecule.sites
+    )
+    sigma_head = f"  {'±σ ‰':>8s}  R " if with_sigma else ""
+    lines = [f"site  element  {kind:>12s}{sigma_head}   neighbourhood"]
     lines.append("-" * max(40, len(lines[0])))
     for idx, site in enumerate(molecule.sites):
         el = site.element
@@ -421,7 +431,14 @@ def format_site_value_table(
         mark = (
             " <<" if highlight_atom_index is not None and idx == int(highlight_atom_index) else ""
         )
-        lines.append(f"{idx:<5d} {el:<8s} {v_txt:>12s}   {r1}{mark}")
+        sigma_txt = ""
+        if with_sigma:
+            sigma = site.sigma_at(float(temperature)) if site.beta_sigma else None  # type: ignore[arg-type]
+            radius = getattr(site, "match_radius", None)
+            s_txt = f"{sigma:.3g}" if sigma is not None else "–"
+            r_txt = str(radius) if radius is not None and radius >= 0 else "–"
+            sigma_txt = f"  {s_txt:>8s}  {r_txt:<2s}"
+        lines.append(f"{idx:<5d} {el:<8s} {v_txt:>12s}{sigma_txt}   {r1}{mark}")
     return "\n".join(lines)
 
 
