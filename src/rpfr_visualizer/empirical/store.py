@@ -25,6 +25,11 @@ from rpfr_visualizer.empirical.base import (
 )
 from rpfr_visualizer.empirical.sites import from_target
 from rpfr_visualizer.empirical.split import SPLIT_FILENAME, DatasetSplit, SplitName
+from rpfr_visualizer.empirical.uncertainty import (
+    COVERAGE_FILENAME,
+    EnvironmentCoverage,
+    sigma_for,
+)
 from rpfr_visualizer.io.schema import MoleculeRecord
 
 
@@ -33,8 +38,16 @@ def model_source_tag(name: str) -> str:
     return f"model:{name}"
 
 
-def apply_model(molecule: MoleculeRecord, model: EmpiricalModel) -> MoleculeRecord:
+def apply_model(
+    molecule: MoleculeRecord,
+    model: EmpiricalModel,
+    coverage: EnvironmentCoverage | None = None,
+) -> MoleculeRecord:
     """A copy of *molecule* whose site β are *model*'s predictions.
+
+    Each site also gets its σ (``beta_sigma``) from the model's uncertainty
+    table. With *coverage* from the split the model was calibrated against,
+    σ is looked up by element and match radius; otherwise by element alone.
 
     Raises:
         ValueError: If the model was trained on a different temperature grid,
@@ -48,8 +61,35 @@ def apply_model(molecule: MoleculeRecord, model: EmpiricalModel) -> MoleculeReco
         )
     beta = from_target(model.predict_molecule(molecule))
     tag = model_source_tag(model.name)
+    table: dict[str, Any] = model.meta.get("uncertainty") or {}
+    stratified = (
+        coverage is not None
+        and bool(table)
+        and table.get("split_fingerprint") == coverage.split_fingerprint
+    )
+    radii = (
+        coverage.match_radius_envs([site.local_smiles for site in molecule.sites])
+        if coverage is not None
+        else None
+    )
+    sigma = sigma_for(
+        table,
+        [site.element for site in molecule.sites],
+        radii if stratified else None,
+        len(model.temperatures),
+    )
     sites = [
-        dataclasses.replace(site, beta=tuple(float(v) for v in beta[i]), source=tag)
+        dataclasses.replace(
+            site,
+            beta=tuple(float(v) for v in beta[i]),
+            source=tag,
+            beta_sigma=(
+                tuple(float(v) for v in sigma[i])
+                if np.isfinite(sigma[i]).all() and np.isfinite(beta[i]).all()
+                else None
+            ),
+            match_radius=int(radii[i]) if radii is not None else None,
+        )
         for i, site in enumerate(molecule.sites)
     ]
     return dataclasses.replace(molecule, sites=sites, source=tag)
@@ -65,12 +105,12 @@ class ModelInfo:
     path: Path
     meta: dict[str, Any]
 
-    def test_mae(self) -> dict[str, float]:
-        """Test MAE at the reference temperature, per element."""
+    def test_sigma(self) -> dict[str, float]:
+        """Test σ (RMSE) of ``1000 ln β`` at the reference temperature, per element."""
         return {
-            element: float(entry["mae_ref"])
+            element: float(entry["rmse_ref"])
             for element, entry in self.meta.get("test", {}).items()
-            if "mae_ref" in entry
+            if "rmse_ref" in entry
         }
 
 
@@ -84,6 +124,8 @@ class ModelStore:
         self._unavailable: dict[str, str] = {}
         self._split: DatasetSplit | None = None
         self._membership: dict[str, SplitName] | None = None
+        self._coverage: EnvironmentCoverage | None = None
+        self._coverage_read = False
 
     def refresh(self) -> None:
         """Forget what was found, so a newly trained model shows up."""
@@ -91,6 +133,8 @@ class ModelStore:
         self._models.clear()
         self._split = None
         self._membership = None
+        self._coverage = None
+        self._coverage_read = False
 
     def infos(self) -> dict[str, ModelInfo]:
         """The models that can be loaded here, by name.
@@ -142,6 +186,23 @@ class ModelStore:
                 raise KeyError(f"No model {name!r} in {self.directory}. Available: {available}")
             self._models[name] = load_model(infos[name].path)
         return self._models[name]
+
+    @property
+    def coverage(self) -> EnvironmentCoverage | None:
+        """The training environments recorded beside the split, if any."""
+        if not self._coverage_read:
+            self._coverage_read = True
+            path = self.directory / COVERAGE_FILENAME
+            if path.is_file():
+                try:
+                    self._coverage = EnvironmentCoverage.load(path)
+                except (ValueError, OSError, KeyError):
+                    self._coverage = None
+        return self._coverage
+
+    def apply(self, molecule: MoleculeRecord, name: str) -> MoleculeRecord:
+        """*molecule* with β (and σ) from the model *name*."""
+        return apply_model(molecule, self.get(name), self.coverage)
 
     @property
     def split(self) -> DatasetSplit | None:

@@ -219,8 +219,30 @@ def _cmd_models_train(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_models_evaluate(args: argparse.Namespace) -> int:
+    from tqdm import tqdm
+
+    from rpfr_visualizer.empirical.train import evaluate_saved
+
+    def progress(keys):
+        return tqdm(keys, desc="reading molecules", unit="mol", disable=args.quiet)
+
+    try:
+        saved = evaluate_saved(
+            args.data,
+            args.dir,
+            args.names or None,
+            progress=progress,
+            log=lambda message: print(message, flush=True),
+        )
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    return 0 if saved else 1
+
+
 def _cmd_models_list(args: argparse.Namespace) -> int:
     from rpfr_visualizer.empirical import ModelStore, format_scores
+    from rpfr_visualizer.empirical.train import format_uncertainty
 
     store = ModelStore(args.dir)
     infos = store.infos()
@@ -237,6 +259,9 @@ def _cmd_models_list(args: argparse.Namespace) -> int:
         note = "" if split and trained_on == split.fingerprint else "  (split not found here)"
         print(f"{name}  [{info.kind}]  {info.path.name}{note}")
         print(format_scores(info.meta))
+        uncertainty = format_uncertainty(info.meta)
+        if uncertainty:
+            print(uncertainty)
         print()
     return 0
 
@@ -487,6 +512,16 @@ def build_parser() -> argparse.ArgumentParser:
         "other one from its trained grid neighbour's weights",
     )
     train.set_defaults(func=_cmd_models_train)
+
+    evaluate = models_sub.add_parser(
+        "evaluate",
+        help="re-score saved models and measure their uncertainty, without refitting",
+    )
+    evaluate.add_argument("names", nargs="*", help="models to evaluate (default: all)")
+    evaluate.add_argument("--data", required=True, help="the HDF5 file the models were trained on")
+    evaluate.add_argument("--dir", default="data/models", help="model directory (with split.json)")
+    evaluate.add_argument("-q", "--quiet", action="store_true", help="no progress bar")
+    evaluate.set_defaults(func=_cmd_models_evaluate)
 
     listing = models_sub.add_parser("list", help="show trained models and their test scores")
     listing.add_argument("--dir", default="data/models", help="model directory")

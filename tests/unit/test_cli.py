@@ -220,6 +220,26 @@ def test_models_split_train_list_round_trip(synthetic_h5_path, tmp_path, capsys)
     assert "Cluster mean" in capsys.readouterr().out
 
 
+def test_models_evaluate_rescores_and_list_shows_uncertainty(
+    synthetic_h5_path, tmp_path, capsys
+) -> None:
+    from rpfr_visualizer.cli import main
+
+    data, split_path = str(synthetic_h5_path), str(tmp_path / "split.json")
+    args = ["--n-train", "1", "--n-test", "1"]
+    assert main(["models", "split", "--data", data, "--out", split_path, *args]) == 0
+    assert main(["models", "train", "cluster_mean", "--data", data, "--split", split_path]) == 0
+    (tmp_path / "environments.npz").unlink()
+    capsys.readouterr()
+
+    assert main(["models", "evaluate", "--data", data, "--dir", str(tmp_path), "-q"]) == 0
+    assert (tmp_path / "environments.npz").exists()
+    assert "σ" in capsys.readouterr().out
+
+    assert main(["models", "list", "--dir", str(tmp_path)]) == 0
+    assert "match radius" in capsys.readouterr().out
+
+
 def test_models_split_explains_a_file_too_small_for_the_protocol(synthetic_h5_path) -> None:
     from rpfr_visualizer.cli import main
 

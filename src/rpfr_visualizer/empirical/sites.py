@@ -14,6 +14,7 @@ differently.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from collections.abc import Callable, Iterable, Sequence
@@ -37,6 +38,15 @@ _BOND_CHARS = re.compile(r"[-=#:]")
 def path_depth(path: str) -> int:
     """Number of bonds in a bond path: ``C-H`` is 1, ``C-C=O`` is 2."""
     return len(_BOND_CHARS.findall(path))
+
+
+def hash_strings(items: Sequence[str]) -> np.ndarray:
+    """A stable 64-bit digest of each string (Python's ``hash`` is salted per run)."""
+    out = np.empty(len(items), dtype=np.uint64)
+    for i, text in enumerate(items):
+        digest = hashlib.blake2b(text.encode("utf-8"), digest_size=8).digest()
+        out[i] = int.from_bytes(digest, "little")
+    return out
 
 
 def to_target(beta: np.ndarray) -> np.ndarray:
@@ -111,6 +121,11 @@ class SiteTable:
     def path_depths(self) -> np.ndarray:
         """Bond count of each entry of :attr:`path_vocab`."""
         return np.array([path_depth(p) for p in self.path_vocab], dtype=np.int16)
+
+    @cached_property
+    def env_hashes(self) -> np.ndarray:
+        """Stable digest of each entry of :attr:`env_vocab`, computed once."""
+        return hash_strings(self.env_vocab)
 
     def usable(self) -> np.ndarray:
         """Sites with descriptors and a finite target at every temperature."""
@@ -277,4 +292,4 @@ class _Builder:
         )
 
 
-__all__ = ["N_RADII", "SiteTable", "from_target", "path_depth", "to_target"]
+__all__ = ["N_RADII", "SiteTable", "from_target", "hash_strings", "path_depth", "to_target"]
