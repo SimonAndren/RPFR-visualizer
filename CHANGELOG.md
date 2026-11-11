@@ -31,8 +31,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   package and the explorer work as before, and an MPNN file is listed as
   unavailable
 
+- Errors are scored by their second moment: each model stores bias, error
+  variance and σ (RMSE) per element and temperature, and the headline is σ.
+  Hyperparameter search minimises MSE normalised by each temperature's target
+  variance, so 10 K no longer decides every choice; MPNN early stopping uses the
+  RMS error in standard deviations
+- Uncertainty for every model: σ per element and **match radius** (the widest
+  R1–R5 environment present in training), measured on validation. Training
+  records the training environments in `environments.npz` beside `split.json`.
+  The site table shows ±σ and the match radius under a model, and the CSV gains
+  `beta_sigma_permil` and `match_radius`
+- `rpfr-visualizer models evaluate`: re-score saved models with the current
+  metrics and add their uncertainty, without refitting
+- Fine, medium and coarse temperature grids (72, 29 and 16 points on schema
+  2.6, evenly spaced in ln T). `models train --grid` fits a model on a coarser
+  level and interpolates the rest in 1/T, saved as `<kind>_<grid>`; the
+  explorer's temperature picker and the CSV export offer the same levels
+
+### Changed
+
+- `models list`, the β-source menu and the model note quote test σ instead of
+  MAE
+
 ### Fixed
 
+- The Dataset page no longer builds a search index when none is open. It
+  scanned every molecule (8.5 min on full QM9s v2.6) and overwrote the cached
+  index of whatever file had built one before. A controller builds one only when
+  created with `build_index=True`; `open_explorer` still does, for subsamples
+- Listing a file's molecules no longer opens every group to check it: 48 s on
+  the full file against 6 s for the names
+- The colour-scale statistics use a seeded random sample instead of the first
+  200 keys in string order, which were one contiguous block of molecules
+- `index build --datasets` with an unknown name lists the available datasets
+  instead of raising a traceback
 - `scripts/make_subsample.py` names its output after the source's version and
   refuses to overwrite an existing file without `--force`. Its fixed default
   output was the published v2.2 subsample

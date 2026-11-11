@@ -4,8 +4,9 @@ The explorer can show β predicted by a model trained on the dataset, in place o
 the DFT values stored in the file. Pick the source from **β from** in the
 header. That control appears once at least one model has been trained.
 
-Every model predicts `1000 ln β` (in ‰) for each site at each of the 15 stored
-temperatures. The models are separate for each element (H, C, N, O).
+Every model predicts `1000 ln β` (in ‰) for each site at every stored
+temperature (72 for schema 2.6, 10–1000 K), with a σ saying how far to trust
+it. The models are separate for each element (H, C, N, O).
 
 ## The protocol
 
@@ -15,13 +16,21 @@ by site, so a molecule never contributes sites to both training and test:
 | Split | Molecules | Used for |
 |-------|-----------|----------|
 | train | 100,000 | fitting |
-| validation | the rest (about 4,000 of QM9s) | choosing hyperparameters |
+| validation | the rest (5,366 of QM9s v2.6) | choosing hyperparameters, measuring σ |
 | test | 24,000 | the reported score, used once |
 
 The test set is cut first. Changing `--n-train` therefore never moves a molecule
 into or out of the test set. Only molecules that pass the pipeline QC and have
 `bond_order` and `local_smiles` are split. The others are listed as excluded,
 with the reason for each.
+
+Hyperparameters are chosen by **normalised mean squared error** on the
+validation molecules: the MSE at each temperature divided by the variance of the
+target there, averaged over the grid. That is the fraction of variance left
+unexplained, `1 − R²`, averaged over temperatures. Without the normalisation
+the 10 K column, whose errors are about a hundred times those at 1000 K,
+would make every choice by itself. The MPNN stops early on the same quantity
+(the RMS error in each element's standard deviations).
 
 After tuning, the model is **not** refitted on train + validation. The saved
 model is exactly the one the test score describes.
@@ -44,8 +53,24 @@ rpfr-visualizer models list --dir data/models
 ```
 
 `train` reads the file once and trains every kind you name. It then prints each
-model's test scores and writes `data/models/<kind>.npz` next to `split.json`.
-The explorer looks for models in `<data dir>/models`.
+model's test scores and writes `data/models/<kind>.npz` next to `split.json`,
+together with `environments.npz`, the training environments the uncertainty is
+stratified by. The explorer looks for models in `<data dir>/models`.
+
+`--grid medium` or `--grid coarse` fits the models on fewer temperatures (see
+[Temperature grids](#temperature-grids)) and saves them as `<kind>_<grid>.npz`,
+beside any fine ones.
+
+To re-score models that are already trained -- after a change to the metrics,
+or to give an older file its uncertainty table -- without refitting them:
+
+```bash
+rpfr-visualizer models evaluate --data /path/to/qm9s_rpfr_v2.6.h5 --dir data/models
+```
+
+It reads the validation and test molecules (and, the first time, the training
+molecules, to record their environments), and rewrites each model file with new
+scores and a new uncertainty table. The fitted parameters are untouched.
 
 To try the workflow on the 1% subsample, scale the split down:
 
@@ -96,8 +121,8 @@ The target is standardised for each element and temperature on the training
 sites, so H sites and C sites count equally in the loss. Each run stops early
 on the validation molecules. Validation then picks the hidden size, the number
 of rounds and the learning rate from a grid (by default 64 or 128, 3 or 4, and
-1e-3 or 3e-4). It compares runs by validation MAE in each element's standard
-deviations, averaged over the elements. On the full file, train with a grid of
+1e-3 or 3e-4). It compares runs by the validation RMS error in each element's
+standard deviations, averaged over the elements. On the full file, train with a grid of
 one setting (for example `--hidden 128 --layers 4 --lr 1e-3`), so validation
 selects only the stopping epoch: the full default grid for every temperature
 would take months.
@@ -159,35 +184,128 @@ switch. It is not implemented yet.
 
 ## Scores
 
-Scores are reported for each element, because the elements live on different
-scales: an H-site error of 20 ‰ is ordinary, and a C-site error of 20 ‰ is not.
-For each element there is a mean absolute error and a root-mean-square error at
-every temperature, and MAE, RMSE and R² at 298.15 K. These are stored in the
-model file and shown by `models list`.
+Errors are summarised by their second moment. For residuals
+`e = predicted − DFT`, the mean squared error splits as `MSE = bias² + variance`,
+and the headline is **σ = √MSE** (the RMSE), in ‰ like the target. Every model
+file stores, for each element and each temperature, the bias, the error
+variance and σ (and the MAE, for comparison with older files), plus R² at
+298.15 K. `models list` prints them.
 
-Trained on full QM9s v2.6 (100,000 train / 5,366 validation / 24,000 test
-molecules, 432,230 test sites), test MAE in 1000 ln β (‰):
+Scores are per element, because the elements live on different scales: an
+H-site σ of 20 ‰ is ordinary, and a C-site σ of 20 ‰ is not.
 
-| Model | Element | 10 K | 100 K | 298 K | 500 K | 1000 K | R² at 298 K |
+Full QM9s v2.6: 100,000 train / 5,366 validation / 24,000 test molecules,
+432,230 test sites. Test σ of `1000 ln β` (‰):
+
+| Model | Element | 10 K | 100 K | 298 K | 500 K | 1000 K | bias at 298 K | MAE at 298 K | R² at 298 K |
+|---|---|---|---|---|---|---|---|---|---|
+| bond additivity | C | 150 | 13.2 | 3.25 | 1.50 | 0.439 | +0.00 | 2.43 | 0.931 |
+|  | H | 1417 | 133 | 35.6 | 16.5 | 5.52 | +0.04 | 26.6 | 0.830 |
+|  | N | 135 | 12.3 | 3.39 | 1.64 | 0.511 | +0.01 | 2.24 | 0.923 |
+|  | O | 180 | 14.4 | 3.37 | 1.53 | 0.452 | −0.03 | 2.41 | 0.892 |
+| cluster mean | C | 67.8 | 6.43 | 1.85 | 0.882 | 0.267 | +0.05 | 0.96 | 0.978 |
+|  | H | 744 | 71.0 | 20.0 | 10.4 | 4.07 | −0.32 | 13.7 | 0.946 |
+|  | N | 58.9 | 5.44 | 1.61 | 0.792 | 0.248 | +0.01 | 0.80 | 0.983 |
+|  | O | 81.3 | 6.69 | 1.66 | 0.756 | 0.223 | +0.01 | 0.99 | 0.974 |
+| MPNN | C | 21.6 | 1.85 | 0.430 | 0.167 | 0.043 | +0.03 | 0.30 | 0.999 |
+|  | H | 266 | 23.9 | 6.31 | 2.80 | 0.798 | −0.15 | 4.16 | 0.995 |
+|  | N | 25.4 | 2.06 | 0.450 | 0.174 | 0.045 | +0.03 | 0.30 | 0.999 |
+|  | O | 40.0 | 2.84 | 0.505 | 0.181 | 0.044 | +0.01 | 0.35 | 0.998 |
+
+The MPNN's σ is about a quarter of cluster mean's and an eighth of bond
+additivity's, at every temperature. All three are essentially unbiased:
+nearly all of each MSE is variance.
+
+Validation chose depth 3 for bond additivity for every element. For cluster
+mean it chose `min_count = 1` everywhere, `R_max = 4` for C and `R_max = 5` for
+H, N and O. The cluster-mean file is about 300 MB and takes a second or two to
+load the first time it is chosen.
+
+The MPNN in `data/models` was trained before the switch to σ, so its early
+stopping used the validation MAE in standard deviations. Its scores above come
+from `models evaluate`, which re-scores without refitting. The bond-additivity
+and cluster-mean models were retrained under the normalised-MSE criterion.
+
+## Uncertainty
+
+Every prediction comes with a σ: the root-mean-square error the model made on
+validation sites **of the same element and match radius**.
+
+The **match radius** says how familiar a site's surroundings are. It is the
+widest radius R1–R5 at which the site's local environment (`local_smiles`)
+occurs anywhere among the training sites: R5 means its whole five-bond
+neighbourhood was seen in training, R0 that not even its nearest neighbours
+were. It is measured against `environments.npz`, written once per split, so
+every model is stratified the same way, lookup table and network alike.
+
+Validation σ at 298 K (‰) by match radius, full QM9s v2.6. The number of
+validation sites in each cell is in brackets:
+
+| Element | Model | R5 | R4 | R3 | R2 | R1 | all |
 |---|---|---|---|---|---|---|---|
-| bond additivity | C | 115.9 | 10.1 | 2.43 | 1.11 | 0.32 | 0.932 |
-| | H | 1067 | 100.3 | 26.6 | 12.3 | 4.12 | 0.830 |
-| | N | 93.0 | 8.33 | 2.24 | 1.08 | 0.34 | 0.923 |
-| | O | 136.1 | 10.6 | 2.41 | 1.12 | 0.34 | 0.892 |
-| cluster mean | C | 37.9 | 3.42 | 0.96 | 0.46 | 0.14 | 0.978 |
-| | H | 495.3 | 47.6 | 13.7 | 7.18 | 2.79 | 0.946 |
-| | N | 33.3 | 2.90 | 0.80 | 0.39 | 0.12 | 0.983 |
-| | O | 51.3 | 4.03 | 0.99 | 0.46 | 0.14 | 0.974 |
+| C | sites | [1,508] | [5,078] | [12,665] | [13,201] | [1,789] | |
+|  | bond additivity | 3.01 | 2.49 | 2.72 | 3.64 | 4.62 | 3.21 |
+|  | cluster mean | 0.35 | 0.47 | 0.84 | 2.04 | 5.15 | 1.81 |
+|  | MPNN | 0.17 | 0.26 | 0.36 | 0.51 | 0.67 | 0.43 |
+| H | sites | [14,527] | [20,697] | [13,906] | [689] | | |
+|  | bond additivity | 28.6 | 32.7 | 44.4 | 53.3 | | 35.7 |
+|  | cluster mean | 17.4 | 18.0 | 21.0 | 58.1 | | 19.8 |
+|  | MPNN | 4.63 | 6.12 | 7.32 | 8.84 | | 6.15 |
 
-On the 1% v2.2 subsample (1,000 / 54 / 240 molecules), the default MPNN grid
-gave test MAEs at 298 K of 0.95 / 10.8 / 1.08 / 1.22 ‰ (C / H / N / O), against
-2.12 / 21.6 / 2.58 / 1.96 ‰ for cluster mean on the same split.
+N and O follow C. Two things stand out:
 
-Validation chose depth 3 for bond additivity and `R_max = 5`,
-`min_count = 1` for cluster mean, for every element. With 100k training
-molecules, most test environments have an exact R5 match in training. The
-cluster-mean file is about 300 MB and takes a second or two to load the first
-time it is chosen.
+- **Familiarity matters most to the lookup table.** Cluster mean's carbon σ
+  grows fifteen-fold from R5 to R1, because a novel environment falls back to a
+  narrower cluster. The MPNN's grows four-fold. Bond additivity barely
+  depends on it.
+- **R5 matches are rare.** Only 4 % of test C sites (30 % of H sites) have an
+  R5 environment that occurs in training; most carbons match at R2–R3. QM9
+  molecules have at most nine heavy atoms, so an R5 environment is most of the
+  molecule. (An earlier version of this page said most test environments had an
+  exact R5 match. They do not.)
+
+**Is σ honest?** It was measured on validation, so it was checked on the test
+set, which it never saw. At 298 K the test RMSE divided by the predicted σ is
+1.00 ± 0.03 for every model and element. About 95 % of test errors fall within
+2σ (a Gaussian would give 95.4 %), and 72–82 % within 1σ (a Gaussian would
+give 68 %). The errors are heavier-tailed than a Gaussian: mostly small, with
+a few large ones, and σ covers both.
+
+A cell with fewer than 30 validation sites (for example O at R1) uses the
+element's overall σ instead. A site whose model was calibrated against a
+different split gets the element's overall σ too, since its match radius
+cannot be measured. `models evaluate` adds the table to a model trained before
+it existed.
+
+## Temperature grids
+
+Each stored grid has three levels, which models can be trained on and the
+explorer can list:
+
+| Level | Points on v2.6 | Spacing |
+|---|---|---|
+| fine | 72 | every stored temperature |
+| medium | 29 | consecutive ones at least ~10 % apart |
+| coarse | 16 | at least ~28 % apart: 10, 20, 30, 40, 60, 80, 110, 150, 200, 273.15, 298.15, 390, 525, 675, 875, 1000 K |
+
+Spacing is even in ln T, so the low end, where β changes fastest, keeps its
+points. 273.15 K, 298.15 K and both ends are always kept. Levels are derived
+from the file's own grid, so older files get their own, smaller levels.
+
+`models train --grid coarse` fits only the coarse temperatures. The model
+carries its predictions to every other stored temperature by a monotone cubic
+(PCHIP) in 1/T. It is scored, and its σ measured, on all 72, interpolated ones
+included. Interpolation in 1/T is accurate: carrying the stored DFT values
+themselves from the coarse level back to the full grid gives an RMS error of
+0.025 ‰ (C) and 0.20 ‰ (H) over the 1% subsample (0.004 / 0.03 ‰ from medium).
+Interpolating in ln T instead is ten times worse.
+
+On full v2.6 the coarse bond-additivity and cluster-mean models score within
+0.003 ‰ (C) and 0.008 ‰ (H) of the fine ones at the temperatures the coarse
+grid skips (100, 250, 500, 750 K). For those two models the grid saves
+little time. For the MPNN, which trains one network per temperature, it is the
+difference between 72 networks and 16: at about 16 minutes per network from
+scratch on an M1 Pro, roughly 4 h instead of 19 h. A coarse MPNN has not been trained on the full file yet.
 
 ## What a model does not provide
 
@@ -197,9 +315,13 @@ time it is chosen.
 - **Molecules without descriptors.** A molecule that lacks `bond_order` or
   `local_smiles` (a handful, where RDKit failed) gets no prediction. Its sites
   show as missing values rather than as a guess.
-- **Another temperature grid.** A model trained on the 15-point grid refuses a
-  13-point schema 2.0 file rather than attaching its columns to the wrong
-  temperatures.
+- **Another temperature grid.** A model trained on the 72-point v2.6 grid refuses
+  a 15-point schema 2.2 file rather than attaching its columns to the wrong
+  temperatures. (A medium or coarse model is different: it was trained on a
+  subset of its own file's grid, and interpolates to the rest of it.)
+- **A per-prediction posterior.** σ is a general estimate for sites of an
+  element and match radius, not a statement about this one site. Two sites in
+  the same cell get the same σ.
 
 The CSV download has a `beta_source` column (`dft` or
 `model:<name>`), so a model export can always be told apart from a dataset
@@ -208,8 +330,17 @@ export.
 ## File format
 
 A model is a single `.npz` file: numeric arrays plus a JSON header (`__meta__`).
-The header records the kind, the temperature grid, the split fingerprint, the
-chosen hyperparameters, and the validation and test scores. Strings are packed
+The header records the kind, the temperature grid it was fitted on
+(`temperatures`) and, for a medium or coarse model, the grid it predicts on
+(`output_temperatures`), the split fingerprint, the chosen hyperparameters, the
+validation and test scores, and the uncertainty table (`uncertainty`: σ and
+bias per element and match radius, per temperature).
+
+`environments.npz`, beside `split.json`, holds the training environments as
+sorted 64-bit digests of each R1–R5 `local_smiles`, with the split fingerprint
+they belong to. A model's match radii are only looked up against the
+environments of the split it was calibrated on; otherwise σ falls back to the
+element's overall value. Strings are packed
 into byte arrays, so a model file loads with `allow_pickle=False` and cannot run
 code.
 
