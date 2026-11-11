@@ -241,12 +241,17 @@ def open_explorer(
     dataset: str | None = None,
     index: Any = None,
     max_stats_molecules: int | None = 200,
+    build_index: bool = True,
 ) -> ExplorerView:
     """Open the molecule explorer.
 
     *source* may be a catalog, a provider, or a path to an HDF5 file::
 
         open_explorer(catalog, dataset="qm9s").show()
+
+    With no *index*, a JSON index is built over *source* on the first search,
+    which is quick for a subsample. Pass ``build_index=False`` for a full-size
+    file, or use :func:`open_full_dataset_explorer` with a SQLite index.
     """
     if isinstance(source, (str, Path)):
         provider: HDF5Provider | DatasetCatalog = HDF5Provider(source)
@@ -257,6 +262,7 @@ def open_explorer(
         dataset=dataset,
         index=index,
         max_stats_molecules=max_stats_molecules,
+        build_index=build_index,
     )
     return ExplorerView(controller)
 

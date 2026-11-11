@@ -145,3 +145,28 @@ def test_the_temperature_grid_is_reported_with_the_chosen_temperature(
     assert isinstance(payload["temperature"], float)
     assert payload["temperatures"]
     assert all(isinstance(t, float) for t in payload["temperatures"])
+
+
+# --- no index ---------------------------------------------------------------
+
+
+def test_the_page_never_builds_an_index(synthetic_h5_path: Path, tmp_path: Path) -> None:
+    """Without a search index the page reports none rather than building one.
+
+    Building it here meant scanning every molecule from a page view: 8.5 min on
+    the full QM9s file, and it overwrote whatever JSON index cache was there.
+    """
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    shutil.copy(synthetic_h5_path, raw / "qm9s_tr_project_1pct.h5")
+    (tmp_path / "cache").mkdir()
+    opened = ExplorerSession(Resolution(data_dir=tmp_path, max_stats_molecules=SAMPLED))
+    opened.open()
+
+    payload = statistics_payload(opened.controller)
+
+    assert payload["datasets"] == []
+    assert payload["groups"] == []
+    assert payload["provenance"] == {"index": None}
+    assert opened.controller.index is None
+    assert not list((tmp_path / "cache").glob("molecule_index*"))
