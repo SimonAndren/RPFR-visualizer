@@ -471,3 +471,24 @@ def test_trained_mpnn_carries_an_uncertainty_table(trained):
     path, _split = trained
     unc = load_model(path).meta["uncertainty"]
     assert unc["strata"] == "element x match radius"
+
+
+def test_a_coarse_mpnn_trains_one_network_per_coarse_temperature(synthetic_h5_path, tmp_path):
+    pytest.importorskip("torch")
+    from rpfr_visualizer.io.temperature_grids import grid_temperatures
+
+    split = split_hdf5(synthetic_h5_path, n_train=1, n_test=1)
+    (path,) = train_all(
+        ["mpnn"],
+        synthetic_h5_path,
+        split,
+        tmp_path,
+        log=lambda _m: None,
+        options={"mpnn": TINY},
+        grid="coarse",
+    )
+    model = load_model(path)
+    coarse = grid_temperatures(model.output_temperatures, "coarse")
+    assert path.name == "mpnn_coarse.npz"
+    assert len(model.networks) == len(coarse) < len(model.output_temperatures)
+    assert not (tmp_path / "mpnn_coarse.checkpoint").exists()

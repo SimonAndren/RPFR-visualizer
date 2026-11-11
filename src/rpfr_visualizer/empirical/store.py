@@ -53,13 +53,14 @@ def apply_model(
         ValueError: If the model was trained on a different temperature grid,
             since its columns would then be attached to the wrong temperatures.
     """
-    grid = tuple(molecule.sites[0].temperatures) if molecule.sites else model.temperatures
-    if not np.allclose(grid, model.temperatures):
+    output = model.output_temperatures
+    grid = tuple(molecule.sites[0].temperatures) if molecule.sites else output
+    if len(grid) != len(output) or not np.allclose(grid, output):
         raise ValueError(
-            f"Model {model.name!r} predicts on a {len(model.temperatures)}-point grid; "
+            f"Model {model.name!r} predicts on a {len(output)}-point grid; "
             f"this dataset stores {len(grid)}. Retrain it on this dataset's file."
         )
-    beta = from_target(model.predict_molecule(molecule))
+    beta = from_target(model.to_output_grid(model.predict_molecule(molecule)))
     tag = model_source_tag(model.name)
     table: dict[str, Any] = model.meta.get("uncertainty") or {}
     stratified = (
@@ -76,7 +77,7 @@ def apply_model(
         table,
         [site.element for site in molecule.sites],
         radii if stratified else None,
-        len(model.temperatures),
+        len(output),
     )
     sites = [
         dataclasses.replace(

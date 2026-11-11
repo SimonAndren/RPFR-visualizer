@@ -20,6 +20,7 @@ Nothing here needs torch.
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
@@ -219,6 +220,15 @@ class GraphTable:
 
     def __len__(self) -> int:
         return len(self.molecule_keys)
+
+    def on_columns(self, columns: Sequence[int] | np.ndarray) -> GraphTable:
+        """The same graphs with only the temperature *columns* of the target."""
+        cols = np.asarray(columns, dtype=np.int64)
+        return dataclasses.replace(
+            self,
+            y=self.y[:, cols],
+            temperatures=tuple(self.temperatures[i] for i in cols),
+        )
 
     @property
     def n_atoms(self) -> int:

@@ -30,6 +30,7 @@ import numpy as np
 from rpfr_visualizer.empirical.graphs import GraphTable
 from rpfr_visualizer.empirical.sites import SiteTable
 from rpfr_visualizer.io.schema import MoleculeRecord
+from rpfr_visualizer.io.temperature_grids import expand_to_grid
 
 MODEL_FORMAT = "rpfr-visualizer/empirical-model"
 MODEL_SUFFIX = ".npz"
@@ -109,7 +110,25 @@ class EmpiricalModel(ABC):
 
     @property
     def temperatures(self) -> tuple[float, ...]:
+        """The grid the model was fitted on and natively predicts."""
         return tuple(float(t) for t in self.meta.get("temperatures", ()))
+
+    @property
+    def output_temperatures(self) -> tuple[float, ...]:
+        """The grid predictions are delivered on: the file's stored grid.
+
+        The same as :attr:`temperatures` unless the model was trained on a
+        medium or coarse level, whose predictions are carried to the rest of
+        the stored grid by :func:`~rpfr_visualizer.io.temperature_grids.expand_to_grid`.
+        """
+        found = self.meta.get("output_temperatures")
+        return tuple(float(t) for t in found) if found else self.temperatures
+
+    def to_output_grid(self, native: np.ndarray) -> np.ndarray:
+        """Carry ``(n, len(temperatures))`` predictions to :attr:`output_temperatures`."""
+        if self.output_temperatures == self.temperatures:
+            return native
+        return expand_to_grid(native, self.temperatures, self.output_temperatures)
 
     @abstractmethod
     def predict_molecule(self, molecule: MoleculeRecord) -> np.ndarray:

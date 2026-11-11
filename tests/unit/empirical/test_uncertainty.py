@@ -198,3 +198,41 @@ def test_evaluate_saved_rescores_without_refitting(synthetic_h5_path, tmp_path):
 def test_evaluate_saved_needs_the_split(tmp_path, synthetic_h5_path):
     with pytest.raises(ValueError, match="split.json"):
         evaluate_saved(synthetic_h5_path, tmp_path, log=lambda _m: None)
+
+
+# ------------------------------------------------------- temperature grids
+
+
+def test_a_coarse_model_fits_fewer_temperatures_and_predicts_them_all(synthetic_h5_path, tmp_path):
+    from rpfr_visualizer.io.loader import QM9sDataset
+    from rpfr_visualizer.io.temperature_grids import grid_temperatures
+
+    split = split_hdf5(synthetic_h5_path, n_train=1, n_test=1)
+    paths = train_all(
+        ["cluster_mean"], synthetic_h5_path, split, tmp_path, log=lambda _m: None, grid="coarse"
+    )
+    assert [p.name for p in paths] == ["cluster_mean_coarse.npz"]
+    store = ModelStore(tmp_path)
+    model = store.get("cluster_mean_coarse")
+    stored = model.output_temperatures
+    assert model.temperatures == grid_temperatures(stored, "coarse")
+    assert len(model.temperatures) < len(stored)
+    assert model.meta["grid"] == "coarse"
+    assert "coarse grid" in model.meta["label"]
+    # Scores and σ describe every stored temperature, interpolated ones included.
+    test = next(iter(model.meta["test"].values()))
+    assert len(test["rmse"]) == len(stored)
+
+    dataset = QM9sDataset(synthetic_h5_path)
+    molecule = dataset.get_molecule(int(split.test[0]))
+    swapped = store.apply(molecule, "cluster_mean_coarse")
+    assert len(swapped.sites[0].beta) == len(stored)
+    assert all(np.isfinite(s.beta).all() for s in swapped.sites if s.element == "H")
+
+
+def test_a_fine_model_keeps_its_plain_name(synthetic_h5_path, tmp_path):
+    split = split_hdf5(synthetic_h5_path, n_train=1, n_test=1)
+    paths = train_all(["bond_additivity"], synthetic_h5_path, split, tmp_path, log=lambda _m: None)
+    assert [p.name for p in paths] == ["bond_additivity.npz"]
+    model = ModelStore(tmp_path).get("bond_additivity")
+    assert model.output_temperatures == model.temperatures
