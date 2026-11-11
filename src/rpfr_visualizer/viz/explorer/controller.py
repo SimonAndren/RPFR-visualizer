@@ -92,6 +92,7 @@ class ExplorerController:
         data_dir: Path | str | None = None,
         max_stats_molecules: int | None = 200,
         models_dir: Path | str | None = None,
+        build_index: bool = False,
     ) -> None:
         if isinstance(provider_or_catalog, DatasetCatalog):
             self.catalog = provider_or_catalog
@@ -111,6 +112,10 @@ class ExplorerController:
 
         self._index = index
         self._index_cache = Path(index_cache) if index_cache else None
+        #: Whether :attr:`index` may build a JSON index when none was given.
+        #: Off by default: over a full-size file that scans every molecule
+        #: (minutes), so it must be asked for, never triggered by a page view.
+        self._build_index = build_index
         # Where the index and statistics caches live. Relative by default for
         # backwards compatibility, which resolves against the process cwd — pass
         # an absolute path from anything that can be launched from an arbitrary
@@ -222,8 +227,13 @@ class ExplorerController:
 
     @property
     def index(self) -> MoleculeIndex | None:
-        """Search index, loaded or built on first use."""
-        if self._index is None:
+        """The search index, or None when there is none.
+
+        Built on first use only when the controller was created with
+        ``build_index=True`` or an explicit ``index_cache``; otherwise a missing
+        index stays missing, and callers treat None as "search unavailable".
+        """
+        if self._index is None and (self._build_index or self._index_cache is not None):
             if self._index_cache is None:
                 self._index_cache = index_cache_path(self.data_dir)
             self._index = build_or_load_index(self.catalog, self._index_cache)

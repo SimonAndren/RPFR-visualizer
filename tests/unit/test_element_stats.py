@@ -105,3 +105,38 @@ def test_vs_standard_preset_with_stats(synthetic_h5_path: Path) -> None:
     assert request.kind == AnalysisKind.EPSILON
     assert isinstance(request.reference, StandardReference)
     assert request.reference.stats is cache
+
+
+def test_sample_keys_is_a_seeded_uniform_sample() -> None:
+    """Not the first n keys: sorted as strings those are 1, 10, 100, ... and then
+    one contiguous block, which describes a corner of the dataset."""
+    from rpfr_visualizer.analysis.element_stats import sample_keys
+
+    keys = sorted(str(i) for i in range(1, 10_001))
+    picked = sample_keys(keys, 200)
+    assert len(picked) == 200 == len(set(picked))
+    assert picked == sample_keys(keys, 200)
+    assert picked != keys[:200]
+    assert picked == [k for k in keys if k in set(picked)]  # file order kept
+    assert max(int(k) for k in picked) - min(int(k) for k in picked) > 5_000
+    assert sample_keys(keys[:5], 200) == keys[:5]
+    assert sample_keys(keys, None) == keys
+
+
+def test_a_cache_from_the_old_first_n_sample_is_recomputed(
+    synthetic_h5_path: Path, tmp_path: Path
+) -> None:
+    import json
+
+    cache = tmp_path / "stats.json"
+    fresh = ElementStatsCache.from_hdf5_cached(synthetic_h5_path, cache_path=cache, max_molecules=2)
+    assert fresh.sampling == "random:0"
+
+    payload = json.loads(cache.read_text())
+    payload.pop("sampling")
+    payload["n_sites"] = -1  # marks the stale copy
+    cache.write_text(json.dumps(payload))
+
+    again = ElementStatsCache.from_hdf5_cached(synthetic_h5_path, cache_path=cache, max_molecules=2)
+    assert again.n_sites == fresh.n_sites
+    assert ElementStatsCache.load(cache).sampling == "random:0"

@@ -501,3 +501,17 @@ def test_the_header_line_is_not_a_debug_dump(controller: ExplorerController) -> 
     assert status.startswith(key)
     for leftover in ("dataset=", "A=", "B=", "(none)", "beta @", "QC="):
         assert leftover not in status
+
+
+def test_a_missing_index_stays_missing(synthetic_h5_path: Path, tmp_path: Path) -> None:
+    """No index is built behind the caller's back: over a full-size file that
+    scans every molecule, so None ("search unavailable") is the answer."""
+    ctrl = ExplorerController(HDF5Provider(synthetic_h5_path), data_dir=tmp_path)
+    assert ctrl.index is None
+    assert not (tmp_path / "cache").exists()
+
+
+def test_an_index_is_built_when_asked_for(synthetic_h5_path: Path, tmp_path: Path) -> None:
+    ctrl = ExplorerController(HDF5Provider(synthetic_h5_path), data_dir=tmp_path, build_index=True)
+    assert ctrl.index is not None
+    assert len(ctrl.index) > 0

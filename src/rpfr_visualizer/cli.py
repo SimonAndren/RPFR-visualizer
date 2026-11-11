@@ -58,6 +58,12 @@ def _cmd_index_build(args: argparse.Namespace) -> int:
     catalog = _catalog_from_args(args)
     out = Path(args.out) if args.out else default_index_path(args.raw)
     datasets = tuple(args.datasets) if args.datasets else None
+    unknown = [name for name in datasets or () if name not in catalog.datasets]
+    if unknown:
+        raise SystemExit(
+            f"No dataset {', '.join(map(repr, unknown))} here. "
+            f"Available: {', '.join(catalog.datasets)}"
+        )
     report = build_index(
         catalog,
         out,
