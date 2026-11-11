@@ -162,7 +162,7 @@ class BondAdditivityModel(SiteTableModel):
                         if va.size
                         else selection_score(y, fit.predict(table, tr))
                     )
-                    trial = {"depth": depth, "alpha": alpha, "val_mae": score}
+                    trial = {"depth": depth, "alpha": alpha, "val_score": score}
                     trials.append(trial)
                     if best is None or score < best[0]:
                         best = (score, fit, trial)

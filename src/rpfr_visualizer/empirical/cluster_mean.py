@@ -125,7 +125,7 @@ class ClusterMeanModel(SiteTableModel):
                 for min_count in min_counts:
                     pred = _predict_from_stats(table, target_rows, stats, mean, r_max, min_count)
                     score = selection_score(table.y[target_rows], pred)
-                    trial = {"r_max": r_max, "min_count": min_count, "val_mae": score}
+                    trial = {"r_max": r_max, "min_count": min_count, "val_score": score}
                     trials.append(trial)
                     if best is None or score < best[0]:
                         best = (score, trial)

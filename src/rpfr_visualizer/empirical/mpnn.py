@@ -257,7 +257,7 @@ class MPNNModel(GraphTableModel):
         self.meta["training"] = {
             "device": str(run_on),
             **settings,
-            "selection": "validation MAE in per-element standard deviations",
+            "selection": "validation RMS error in per-element standard deviations",
             "data_fingerprint": _data_fingerprint(graphs, train, target),
         }
         self.meta["architecture"] = {
