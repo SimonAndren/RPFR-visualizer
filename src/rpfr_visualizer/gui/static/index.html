@@ -105,6 +105,11 @@
         <span>at</span>
         <select id="temperature"></select>
       </label>
+      <!-- Thins the list of stored temperatures; typing any value still works. -->
+      <label class="field">
+        <span>grid</span>
+        <select id="temperature_grid"></select>
+      </label>
       <label class="field" id="temperature-custom-field" hidden>
         <span>K</span>
         <input type="text" id="temperature-custom" size="9" inputmode="decimal">
@@ -186,7 +191,8 @@
       <input type="text" id="download-temperatures" size="34"
              placeholder="leave blank for the one on screen">
     </label>
-    <p class="muted small">Comma-separated, as in <code>250, 273.15, 298.15</code>.</p>
+    <p class="muted small">Comma-separated, as in <code>250, 273.15, 298.15</code>, or a
+      whole grid: <code>fine</code>, <code>medium</code> or <code>coarse</code>.</p>
 
     <p id="download-summary" class="lede"></p>
     <p id="download-note" class="muted small"></p>

@@ -38,6 +38,7 @@ from rpfr_visualizer.analysis.temperature import beta_curve, grid_index
 from rpfr_visualizer.empirical.store import ModelStore
 from rpfr_visualizer.io.molecule_index import MoleculeIndex, build_or_load_index, index_cache_path
 from rpfr_visualizer.io.providers import DatasetCatalog, HDF5Provider, MoleculeArrays
+from rpfr_visualizer.io.temperature_grids import grid_temperatures
 from rpfr_visualizer.viz.colors import quantity_symbol
 from rpfr_visualizer.viz.electron_cloud import EnrichmentView
 from rpfr_visualizer.viz.explorer.state import (
@@ -188,14 +189,14 @@ class ExplorerController:
 
     @property
     def temperatures_for_display(self) -> tuple[float, ...]:
-        """The stored grid in ascending order, for pickers and captions.
+        """The chosen grid level of the stored temperatures, ascending, for pickers.
 
         These files append the chemistry temperatures after the sweep, so the
         stored order runs ``20 … 420, 273.15, 298.15``. Listing that verbatim
         puts ``273.15 K`` after ``420 K`` in a dropdown. Sorting is safe here
         because only the values are shown; nothing indexes by position.
         """
-        return tuple(sorted(self.temperatures))
+        return tuple(sorted(grid_temperatures(self.temperatures, self.state.temperature_grid)))
 
     @property
     def stats(self) -> ElementStatsCache:

@@ -28,6 +28,7 @@ from typing import Any
 
 from rpfr_visualizer.analysis.analyze import run_molecule_analysis
 from rpfr_visualizer.analysis.temperature import T_MAX_K, T_MIN_K, is_on_grid
+from rpfr_visualizer.io.temperature_grids import GRID_LEVELS, grid_temperatures
 from rpfr_visualizer.viz.colors import quantity_symbol
 from rpfr_visualizer.viz.explorer import ExplorerController
 from rpfr_visualizer.viz.explorer.state import LoadedMolecule
@@ -84,7 +85,10 @@ def parse_temperature_list(
     """Read "250, 298.15, 300" -- or a list of numbers -- into a tuple.
 
     Empty means "just the temperature on screen", which is what the export did
-    before it could do anything else.
+    before it could do anything else. A grid level -- ``fine``, ``medium`` or
+    ``coarse`` -- means that level of the stored grid, in ascending order. A
+    named level is a deliberate choice of a whole grid, so it is not held to
+    :data:`MAX_DOWNLOAD_TEMPERATURES` (``fine`` is 72 points on schema 2.6).
 
     Args:
         value: The text or list to read.
@@ -101,6 +105,10 @@ def parse_temperature_list(
     high = float(max(grid)) if grid else T_MAX_K
     if value is None or value == "" or value == []:
         return ()
+    if isinstance(value, str) and value.strip().lower() in GRID_LEVELS:
+        if not grid:
+            raise ValueError("A named grid needs the dataset's stored temperatures.")
+        return tuple(sorted(grid_temperatures(tuple(grid), value)))
     items = value if isinstance(value, (list, tuple)) else str(value).replace(";", ",").split(",")
 
     out: list[float] = []

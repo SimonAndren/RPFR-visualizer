@@ -92,6 +92,10 @@ class ExplorerState:
     #: export is the one place where asking for a dozen temperatures at once
     #: is the normal thing to want, and the figure can only show one.
     download_temperatures: tuple[float, ...] = ()
+    #: Which stored temperatures the picker lists: ``fine`` (all), ``medium``
+    #: or ``coarse`` (see :mod:`rpfr_visualizer.io.temperature_grids`). It
+    #: thins the list only; any temperature can still be typed in.
+    temperature_grid: str = "fine"
 
     # Ranking
     top_n: int = 15

@@ -170,3 +170,36 @@ def test_the_page_never_builds_an_index(synthetic_h5_path: Path, tmp_path: Path)
     assert payload["provenance"] == {"index": None}
     assert opened.controller.index is None
     assert not list((tmp_path / "cache").glob("molecule_index*"))
+
+
+# --- temperature grid --------------------------------------------------------
+
+
+def test_the_grid_level_thins_the_picker_and_names_a_whole_export(
+    session: ExplorerSession,
+) -> None:
+    from rpfr_visualizer.gui.download import parse_temperature_list
+    from rpfr_visualizer.gui.payloads import coerce_setting, state_payload
+    from rpfr_visualizer.io.temperature_grids import grid_temperatures
+
+    controller = session.controller
+    stored = controller.temperatures
+    fine = state_payload(controller)
+    assert [g["value"] for g in fine["temperature_grids"]] == ["fine", "medium", "coarse"]
+    assert len(fine["temperatures"]) == len(stored)
+
+    controller.state.temperature_grid = coerce_setting("temperature_grid", "coarse")
+    controller.state.temperature = 298.15
+    coarse = state_payload(controller)
+    assert coarse["temperatures"] == sorted(grid_temperatures(stored, "coarse"))
+    assert coarse["on_grid"]
+
+    controller.state.temperature = 300.0  # stored, but not on the coarse level
+    kept = state_payload(controller)
+    assert 300.0 in kept["temperatures"] and kept["on_grid"]
+
+    assert parse_temperature_list("medium", grid=stored) == tuple(
+        sorted(grid_temperatures(stored, "medium"))
+    )
+    with pytest.raises(ValueError, match="fine, medium, coarse"):
+        coerce_setting("temperature_grid", "huge")
