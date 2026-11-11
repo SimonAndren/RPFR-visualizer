@@ -130,9 +130,11 @@ def beta_source_options(controller: ExplorerController) -> list[dict[str, Any]]:
     """The β-source menu: the dataset, then each trained model with its score."""
     options: list[dict[str, Any]] = [{"value": DATASET_SOURCE, "label": "dataset (DFT)"}]
     for name, info in controller.models.infos().items():
-        mae = info.test_mae()
-        carbon = f" — C test MAE {mae['C']:.2f} ‰" if "C" in mae else ""
-        options.append({"value": name, "label": f"model: {info.label}{carbon}", "test_mae": mae})
+        sigma = info.test_sigma()
+        carbon = f" — C test σ {sigma['C']:.2f} ‰" if "C" in sigma else ""
+        options.append(
+            {"value": name, "label": f"model: {info.label}{carbon}", "test_sigma": sigma}
+        )
     return options
 
 
