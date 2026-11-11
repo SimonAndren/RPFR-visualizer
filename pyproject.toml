@@ -59,6 +59,12 @@ gui = [
 e2e = [
     "pytest-playwright>=0.5",
 ]
+# The neural empirical models (`models train mpnn`). The baselines, the explorer
+# and loading every other model file work without it; an mpnn file found
+# without torch is listed as unavailable rather than offered in the menu.
+models = [
+    "torch>=2.2",
+]
 # Everything a *user* of the package could want: the browser explorer and the
 # notebook visualisation stack. Deliberately no
 # dev or e2e -- `pip install rpfr-visualizer[all]` should not drop pytest, ruff,
@@ -69,7 +75,7 @@ all = [
 # Everything, including the toolchain. This is the one for a clone you intend
 # to work on; `uv sync --all-extras` gets you the same thing.
 dev-all = [
-    "rpfr-visualizer[all,dev,e2e]",
+    "rpfr-visualizer[all,dev,e2e,models]",
 ]
 
 [project.scripts]

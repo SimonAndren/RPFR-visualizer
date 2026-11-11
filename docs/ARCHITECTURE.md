@@ -54,12 +54,15 @@ frequencies, assignment, annotation, RPFR, provenance). See [qc.md](qc.md).
 |--------|------|
 | `split.py` | `DatasetSplit`: the shared train / validation / test split, by molecule |
 | `sites.py` | `SiteTable`: per-site `1000 ln β` with interned bond paths and environments |
+| `graphs.py` | `GraphTable`: molecules as one disjoint graph, bonds inferred from `bond_order` |
 | `base.py` | `EmpiricalModel`, the kind registry, the pickle-free `.npz` format |
 | `bond_additivity.py`, `cluster_mean.py` | The two baseline models |
+| `mpnn.py`, `_torch_mpnn.py` | The message-passing network; torch lives only in the second, imported lazily |
 | `train.py` | Fit, tune on validation, score on test |
 | `store.py` | `ModelStore` and `apply_model`, which the explorer uses to swap β |
 
-It depends only on `io/`. The explorer controller uses it. See [models.md](models.md).
+It depends only on `io/`, plus torch for the MPNN (the optional `models` extra).
+The explorer controller uses it. See [models.md](models.md).
 
 ## Visualization (`viz/`)
 

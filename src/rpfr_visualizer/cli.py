@@ -22,7 +22,7 @@ Manage the search index::
 Train empirical models (100k train / 24k test / the rest for validation)::
 
     rpfr-visualizer models split --data qm9s_rpfr_v2.6.h5 --out data/models/split.json
-    rpfr-visualizer models train bond_additivity cluster_mean \\
+    rpfr-visualizer models train bond_additivity cluster_mean mpnn \\
         --data qm9s_rpfr_v2.6.h5 --split data/models/split.json --out data/models
     rpfr-visualizer models list --dir data/models
 """
@@ -33,6 +33,7 @@ import argparse
 import sqlite3
 import sys
 from pathlib import Path
+from typing import Any
 
 from rpfr_visualizer.io.search import INDEX_FILENAME, default_index_path
 
@@ -177,8 +178,36 @@ def _cmd_models_train(args: argparse.Namespace) -> int:
     def progress(keys):
         return tqdm(keys, desc="reading molecules", unit="mol", disable=args.quiet)
 
+    mpnn: dict[str, Any] = {
+        name: value
+        for name, value in (
+            ("hidden", args.hidden),
+            ("layers", args.layers),
+            ("lr", args.lr),
+            ("max_epochs", args.max_epochs),
+            ("patience", args.patience),
+            ("min_delta", args.min_delta),
+            ("batch_size", args.batch_size),
+            ("device", args.device),
+        )
+        if value is not None
+    }
+    if args.joint:
+        mpnn["per_temperature"] = False
+    if args.temperature_range is not None:
+        mpnn["temperature_range"] = tuple(args.temperature_range)
+    if args.warm_start is not None:
+        mpnn["warm_start"] = True
+        mpnn["anchors"] = args.warm_start
+
+    def log(message: str) -> None:
+        # Flushed, so a run logged to a file can be followed while it trains.
+        print(message, flush=True)
+
     try:
-        train_all(args.kinds, args.data, split, out, progress=progress)
+        train_all(
+            args.kinds, args.data, split, out, progress=progress, log=log, options={"mpnn": mpnn}
+        )
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
     return 0
@@ -189,8 +218,12 @@ def _cmd_models_list(args: argparse.Namespace) -> int:
 
     store = ModelStore(args.dir)
     infos = store.infos()
+    unavailable = store.unavailable()
+    for name, reason in unavailable.items():
+        print(f"{name}  (cannot be loaded: {reason})")
     if not infos:
-        print(f"No models in {args.dir}. Train some with `rpfr-visualizer models train`.")
+        if not unavailable:
+            print(f"No models in {args.dir}. Train some with `rpfr-visualizer models train`.")
         return 1
     split = store.split
     for name, info in infos.items():
@@ -403,12 +436,50 @@ def build_parser() -> argparse.ArgumentParser:
 
     train = models_sub.add_parser("train", help="fit, tune on validation, score on test")
     train.add_argument(
-        "kinds", nargs="+", help="model kinds to train: bond_additivity, cluster_mean"
+        "kinds", nargs="+", help="model kinds to train: bond_additivity, cluster_mean, mpnn"
     )
     train.add_argument("--data", required=True, help="the .h5 file the split was made from")
     train.add_argument("--split", default="data/models/split.json", help="split file")
     train.add_argument("--out", default=None, help="output directory (default: beside --split)")
     train.add_argument("-q", "--quiet", action="store_true", help="no progress bar")
+    mpnn = train.add_argument_group(
+        "mpnn",
+        "the grid validation searches and the training run. One network is trained per "
+        "temperature; an interrupted run resumes from <out>/mpnn.checkpoint when re-run",
+    )
+    mpnn.add_argument("--hidden", type=int, nargs="+", help="hidden sizes (default: 64 128)")
+    mpnn.add_argument("--layers", type=int, nargs="+", help="message-passing rounds (default: 3 4)")
+    mpnn.add_argument("--lr", type=float, nargs="+", help="learning rates (default: 1e-3 3e-4)")
+    mpnn.add_argument("--max-epochs", type=int, help="epoch limit per run (default: 200)")
+    mpnn.add_argument("--patience", type=int, help="epochs without improvement (default: 20)")
+    mpnn.add_argument(
+        "--min-delta",
+        type=float,
+        help="relative validation improvement that resets --patience (default: 0, any)",
+    )
+    mpnn.add_argument("--batch-size", type=int, help="molecules per step (default: 64)")
+    mpnn.add_argument("--device", help="cpu, mps or cuda (default: the best available)")
+    mpnn.add_argument(
+        "--joint",
+        action="store_true",
+        help="one network for every temperature, instead of one per temperature",
+    )
+    mpnn.add_argument(
+        "--temperature-range",
+        type=float,
+        nargs=2,
+        metavar=("LO", "HI"),
+        help="train only the grid temperatures in [LO, HI] K; run more workers with other "
+        "ranges and the same --out to train in parallel",
+    )
+    mpnn.add_argument(
+        "--warm-start",
+        type=float,
+        nargs="*",
+        metavar="K",
+        help="train these temperatures from scratch (default: the lowest), then start every "
+        "other one from its trained grid neighbour's weights",
+    )
     train.set_defaults(func=_cmd_models_train)
 
     listing = models_sub.add_parser("list", help="show trained models and their test scores")

@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `qm9s_rpfr_vX.Y.h5` registers as `qm9s_vX.Y`; the newest release on a drive
   is the one opened and preferred; a drive mounted under `/Volumes/<disk>/` is
   found without configuration
+- An MPNN model (`models train mpnn`): message-passing neural networks over the
+  molecular graph, one per temperature with one output head per element, trained
+  on the same split and packed into one file. An interrupted run resumes from a
+  checkpoint written after each temperature.
+  It needs torch, from the new `models` extra; without it the rest of the
+  package and the explorer work as before, and an MPNN file is listed as
+  unavailable
 
 ### Fixed
 
