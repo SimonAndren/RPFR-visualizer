@@ -106,6 +106,23 @@ against 1/T, by default with a local quadratic through the four nearest stored
 points. The line under the controls says which case you are in, and names the
 fit. Typing `298` is a different temperature from `298.15 K`.
 
+### Fine, medium and coarse
+
+Schema 2.6 stores 72 temperatures, which makes a long list. The **grid** control
+next to the temperature thins it:
+
+| Grid | Stored temperatures listed (v2.6) | Spacing |
+|---|---|---|
+| fine | all 72 | as stored: 10 K to 500 K, then 25 K |
+| medium | 29 | consecutive ones at least ~10 % apart |
+| coarse | 16 | at least ~28 % apart: 10, 20, 30, 40, 60, 80, 110, 150, 200, 273.15, 298.15, 390, 525, 675, 875, 1000 K |
+
+Spacing is by ratio, so the low end, where β changes fastest, keeps its points;
+273.15 K, 298.15 K and both ends are always listed. The grid only thins the
+list: every value listed is still a stored temperature, read directly, and the
+temperature on screen stays listed when you switch to a coarser grid. The same
+levels exist for training models ([models.md](models.md#temperature-grids)).
+
 ### Choosing the fit
 
 An off-grid temperature is fitted in ln β against 1/T. The picker sits next to
@@ -146,9 +163,9 @@ column. From Python it is the `method=` argument on `interpolate_beta`,
 
 ### Downloading several temperatures at once
 
-The Download page takes a comma-separated list — `250, 273.15, 298.15`. Leave
-it blank and you get the one temperature on screen, which is what the export
-always did.
+The Download page takes a comma-separated list — `250, 273.15, 298.15` — or
+the name of a whole grid: `fine`, `medium` or `coarse`. Leave it blank and you
+get the one temperature on screen, which is what the export always did.
 
 One row per site **per temperature**, with a site's temperatures contiguous, so
 a calibration fit reads straight off the file. Each row carries its own
@@ -157,9 +174,10 @@ fitted temperatures says which each row was. The count above the button
 already accounts for the multiplication, and a multi-temperature file is named
 `..._3T.csv` rather than for any one of them.
 
-Capped at 50 temperatures: the cost is one analysis per molecule per
-temperature, so a thousand-molecule search across fifty of them is fifty
-thousand analyses.
+A typed list is capped at 50 temperatures: the cost is one analysis per
+molecule per temperature, so a thousand-molecule search across fifty of them is
+fifty thousand analyses. A named grid is a deliberate choice of the whole grid,
+so `fine` exports all 72.
 
 ## Finding molecules
 
@@ -212,8 +230,13 @@ displayed quantity, and the reference β when α or 1000 ln α is selected.
 
 Explore lists the first 200 matches; a results download includes every match,
 and the page gives the true count before you click. Several temperatures can be
-exported at once (`250, 273.15, 298.15`); a `beta_method` column says which
-rows were fitted.
+exported at once (`250, 273.15, 298.15`, or `coarse`); a `beta_method` column
+says which rows were fitted.
+
+Under a model, `beta_source` reads `model:<name>`, and two more columns are
+filled: `beta_sigma_permil`, the σ of the predicted `1000 ln β` in ‰ at that
+row's temperature, and `match_radius`, the R0–R5 it was looked up by. Both
+are empty for dataset values.
 
 CSV is the only format. Excel needs another dependency and dies at 1,048,576
 rows; a full site table at one temperature is millions of rows.
@@ -222,16 +245,29 @@ rows; a full site table at one temperature is millions of rows.
 
 Once models have been trained into `<data dir>/models`, a **β from** menu
 appears in the header. Choosing a model reloads every open molecule with that
-model's predicted β, and a note above the picture states the model's test
-error. A badge shows whether the open molecule is in the models' training,
-validation or test set. Clumping and mass-law are not predicted. See
-[models.md](models.md).
+model's predicted β, and a note above the picture states the model's test σ.
+A badge shows whether the open molecule is in the models' training, validation
+or test set. Clumping and mass-law are not predicted.
+
+The site table gains two columns under a model: **±σ ‰**, the uncertainty of
+that site's predicted `1000 ln β` at the temperature on screen, and **R**, its
+match radius — how much of the site's environment the training set contained,
+from R5 (its whole five-bond neighbourhood) down to R0 (not even its nearest
+neighbours). σ is the model's validation error for sites of that element and
+match radius, so a carbon in a familiar environment gets a smaller ± than a
+hydrogen in a novel one. See [models.md](models.md#uncertainty).
 
 ## The Dataset page
 
 Molecule counts, structure coverage, the QC split, the temperature grid, the
 per-element percentile ranges the colour scale uses, and the functional-group
-census. It also reports which RDKit version built the index versus which one you
+census. The counts and the census come from the search index; with no index
+open the page shows the percentiles and grid alone rather than building one.
+
+The percentiles come from a seeded random sample of 200 molecules, cached under
+`<data dir>/cache/stats`. (Before this they were the first 200 keys in sorted
+order, which on QM9s is molecules 1, 10, 100, 1000, 10000 and then one
+contiguous block from 100000; such caches are recomputed on first use.) It also reports which RDKit version built the index versus which one you
 are running: canonical SMILES, InChIKeys and the substructure screen all depend
 on it, so a mismatch can make structure lookups miss molecules that are there.
 
@@ -295,8 +331,25 @@ app **lists both with their sizes and molecule counts and asks**, rather than
 guessing. Your answer is saved to `~/.config/rpfr-visualizer/gui.json`; delete that file
 or pass `--reset-config` to start over.
 
-An index is never built implicitly — over the full datasets that takes tens of
-minutes. If none is found the app says so and gives you the command.
+An index is never built implicitly — not at startup, and not by a page that
+would like one. If none is found the app says so and gives you the command.
+
+### On the full file
+
+Measured on `qm9s_rpfr_v2.6.h5` (20.5 GB, 129,817 molecules) on a USB SSD,
+M1 Pro:
+
+| Step | Time |
+|---|---|
+| Build the search index (`index build`) | 5.3 min, once per release (81 MB) |
+| Open a molecule (first time / again) | 10 ms / 4 ms |
+| Search: ID, formula / functional group / SMILES, substructure | < 1 ms / 15 ms / 0.2–0.4 s |
+| Colour-scale statistics, first open | 6 s, then cached |
+| Switch β to bond additivity / cluster mean / MPNN | 0.05 s / 2 s / 2 s (cluster mean holds ~650 MB) |
+| Open a molecule under the MPNN | 0.2 s (72 networks, one per temperature) |
+
+Listing the molecules of a full file takes 6–8 s on external storage, most
+of it HDF5 walking a 130k-entry group; it happens once per session.
 
 ### Options
 

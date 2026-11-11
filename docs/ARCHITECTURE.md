@@ -26,6 +26,7 @@ The dependency runs one way: `gui/` uses `viz/`, `viz/` uses `analysis/` and
 |--------|------|
 | `loader.py` | `QM9sDataset`: open a file, list molecules, load `Site` records |
 | `schema.py` | Field definitions, `MoleculeRecord`, `SiteRecord`, the temperature grid |
+| `temperature_grids.py` | Fine / medium / coarse levels of a stored grid, and carrying values between them in 1/T |
 | `validate.py` | The pipeline QC flags as a `ValidationReport` |
 | `providers.py` | `HDF5Provider` and `DatasetCatalog`: one file or several under one interface |
 | `molecule_index.py` | `MoleculeIndex` over interchangeable SQLite and in-memory backends |
@@ -58,8 +59,10 @@ frequencies, assignment, annotation, RPFR, provenance). See [qc.md](qc.md).
 | `base.py` | `EmpiricalModel`, the kind registry, the pickle-free `.npz` format |
 | `bond_additivity.py`, `cluster_mean.py` | The two baseline models |
 | `mpnn.py`, `_torch_mpnn.py` | The message-passing network; torch lives only in the second, imported lazily |
-| `train.py` | Fit, tune on validation, score on test |
-| `store.py` | `ModelStore` and `apply_model`, which the explorer uses to swap β |
+| `metrics.py` | Per-element scores: bias, error variance and σ (RMSE); the normalised-MSE tuning score |
+| `uncertainty.py` | Training-environment coverage (`environments.npz`), σ per element and match radius |
+| `train.py` | Fit, tune on validation, score on test, measure uncertainty; `evaluate_saved` re-scores without refitting |
+| `store.py` | `ModelStore` and `apply_model`, which the explorer uses to swap β and attach each site's σ |
 
 It depends only on `io/`, plus torch for the MPNN (the optional `models` extra).
 The explorer controller uses it. See [models.md](models.md).
