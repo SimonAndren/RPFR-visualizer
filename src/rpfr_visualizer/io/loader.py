@@ -66,6 +66,11 @@ def _is_molecule_group(h5_file: h5py.File, key: str) -> bool:
     """Return True if *key* is a per-molecule HDF5 group (not a root dataset)."""
     if key in _ROOT_NON_MOLECULE_KEYS:
         return False
+    if _is_molecule_id(key):
+        # QM9s names molecule groups by number. Trusting the name matters: opening
+        # each of 130k groups to look inside takes about a minute on external
+        # storage, against seconds to list the names.
+        return True
     item = h5_file[key]
     if not isinstance(item, h5py.Group):
         return False

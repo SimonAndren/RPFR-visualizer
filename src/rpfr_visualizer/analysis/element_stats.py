@@ -152,12 +152,20 @@ def _build_from_beta_lists(
 
 @dataclass(frozen=True)
 class ElementStatsCache:
-    """Dataset-level per-element β / α / ε percentile cache."""
+    """Dataset-level per-element β / α / ε percentile cache.
+
+    Attributes:
+        sampling: How the molecules were chosen: ``"all"``, or
+            ``"random:<seed>"`` for a seeded uniform sample. Empty for caches
+            written before sampling was recorded, which took the first keys in
+            sorted order and are recomputed on load.
+    """
 
     temperatures: tuple[float, ...]
     by_element: dict[str, ElementQuantityStats]
     n_sites: int
     source: str = ""
+    sampling: str = ""
 
     def elements(self) -> tuple[str, ...]:
         """Return sorted element symbols present in the cache."""
@@ -246,6 +254,7 @@ class ElementStatsCache:
             "temperatures": list(self.temperatures),
             "n_sites": int(self.n_sites),
             "source": self.source,
+            "sampling": self.sampling,
             "by_element": {
                 element: {
                     "beta": [[p.p5, p.p50, p.p95] for p in stats.beta],
@@ -279,6 +288,7 @@ class ElementStatsCache:
             by_element=by_element,
             n_sites=int(payload.get("n_sites", 0)),
             source=str(payload.get("source", "")),
+            sampling=str(payload.get("sampling", "")),
         )
 
     def save(self, path: Path | str) -> None:
@@ -315,7 +325,10 @@ class ElementStatsCache:
         cache_file = Path(cache_path)
         if cache_file.exists():
             try:
-                return cls.load(cache_file)
+                cached = cls.load(cache_file)
+                if cached.sampling == _sampling_label(max_molecules):
+                    return cached
+                # Sampled differently (or before sampling was recorded): recompute.
             except (OSError, ValueError, KeyError):
                 pass  # unreadable or stale format: recompute
         stats = cls.from_hdf5(path, max_molecules=max_molecules, temperatures=temperatures)
@@ -339,9 +352,7 @@ class ElementStatsCache:
         n_sites = 0
         with h5py.File(path, "r") as h5:
             temps = temperatures or _temperatures_from_file(h5)
-            keys = _molecule_keys(h5)
-            if max_molecules is not None:
-                keys = keys[: max(0, int(max_molecules))]
+            keys = sample_keys(_molecule_keys(h5), max_molecules)
             for key in keys:
                 group = h5[key]
                 if "rpfr_single" not in group or "atom_symbol" not in group:
@@ -363,13 +374,39 @@ class ElementStatsCache:
             by_element=by_element,
             n_sites=n_sites,
             source=str(path),
+            sampling=_sampling_label(max_molecules),
         )
 
 
+#: Seed of the molecule sample, so the colour scale is the same on every run.
+SAMPLE_SEED = 0
+
+
+def _sampling_label(max_molecules: int | None) -> str:
+    return "all" if max_molecules is None else f"random:{SAMPLE_SEED}"
+
+
+def sample_keys(keys: list[str], max_molecules: int | None) -> list[str]:
+    """A seeded uniform sample of *keys*, in file order.
+
+    Taking the first *n* sorted keys is not a sample: sorted as strings, the
+    first 200 QM9s keys are molecules 1, 10, 100, 1000, 10000 and then one
+    contiguous block from 100000, so the percentiles described one corner of
+    the dataset. Returned in the input order, which keeps the reads local.
+    """
+    if max_molecules is None or max_molecules >= len(keys):
+        return list(keys)
+    n = max(0, int(max_molecules))
+    chosen = np.random.default_rng(SAMPLE_SEED).choice(len(keys), size=n, replace=False)
+    return [keys[i] for i in np.sort(chosen)]
+
+
 __all__ = [
+    "SAMPLE_SEED",
     "ElementPercentiles",
     "ElementQuantityStats",
     "ElementStatsCache",
     "T_MAX_K",
     "T_MIN_K",
+    "sample_keys",
 ]

@@ -47,3 +47,21 @@ def test_custom_source_tag(synthetic_h5_path):
     mol = ds.get_molecule(1)
     assert mol.source == "model_v1"
     assert mol.sites[0].source == "model_v1"
+
+
+def test_numeric_groups_are_molecules_without_being_opened(tmp_path):
+    """Molecule detection trusts QM9s's numeric names; other names are inspected."""
+    import h5py
+
+    from rpfr_visualizer.io.loader import _molecule_keys
+
+    path = tmp_path / "keys.h5"
+    with h5py.File(path, "w") as h5:
+        h5.create_dataset("temperatures", data=[100.0, 200.0])
+        h5.create_group("7")
+        h5.create_group("12")
+        named = h5.create_group("mol_a")
+        named.attrs["mol_id"] = 3
+        h5.create_group("notes")
+    with h5py.File(path, "r") as h5:
+        assert _molecule_keys(h5) == ["12", "7", "mol_a"]
