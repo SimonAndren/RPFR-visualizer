@@ -205,6 +205,9 @@ function applyState(next) {
       .concat([{ value: CUSTOM_TEMPERATURE, label: 'another temperature…' }]),
     next.on_grid ? String(settings.temperature) : CUSTOM_TEMPERATURE);
 
+  fillSelect($('temperature_grid'),
+    (next.temperature_grids || []).map((g) => ({ value: g.value, label: g.label })),
+    settings.temperature_grid);
   $('temperature-custom-field').hidden = next.on_grid;
   if (!next.on_grid) { $('temperature-custom').value = String(settings.temperature); }
 
@@ -1332,6 +1335,7 @@ function wire() {
   $('show_hydrogens').onchange = (e) => setState({ show_hydrogens: e.target.checked });
   $('show_labels').onchange = (e) => setState({ show_labels: e.target.checked });
   $('beta_method').onchange = (e) => setState({ beta_method: e.target.value });
+  $('temperature_grid').onchange = (e) => setState({ temperature_grid: e.target.value });
   $('top_n').onchange = (e) => setState({ top_n: Number(e.target.value) });
 
   $('beta-source').onchange = async (event) => {

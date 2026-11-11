@@ -42,6 +42,7 @@ from rpfr_visualizer.empirical.uncertainty import (
     EnvironmentCoverage,
     uncertainty_table,
 )
+from rpfr_visualizer.io.temperature_grids import DEFAULT_GRID, check_level, grid_columns
 
 
 @dataclass(frozen=True)
@@ -273,15 +274,15 @@ def evaluate_model(
     ``meta["uncertainty"]``; refits nothing. *sites* must hold the validation
     and test molecules. Without *coverage* the uncertainty is per element only.
     """
-    temps = tuple(model.temperatures)
-    if not np.allclose(temps, sites.temperatures):
+    temps = tuple(model.output_temperatures)
+    if len(temps) != len(sites.temperatures) or not np.allclose(temps, sites.temperatures):
         raise ValueError(f"{model.name!r} predicts on another temperature grid than this file")
     parts = {"validation": sites.rows_for(split.val), "test": sites.rows_for(split.test)}
     for label, rows in parts.items():
         if rows.size == 0:
             model.meta[label] = {}
             continue
-        pred = predict_sites(model, sites, rows, graphs=graphs)
+        pred = model.to_output_grid(predict_sites(model, sites, rows, graphs=graphs))
         model.meta[label] = site_metrics(sites.y[rows], pred, sites.element[rows], temps)
         if label == "validation":
             radii = coverage.match_radius_table(sites, rows) if coverage is not None else None
@@ -304,12 +305,19 @@ def train_all(
     progress: Callable[[Iterable[str]], Iterable[str]] | None = None,
     log: Callable[[str], None] = print,
     options: Mapping[str, Mapping[str, Any]] | None = None,
+    grid: str = DEFAULT_GRID,
 ) -> list[Path]:
     """Read *data* once, train every kind in *kinds*, save each into *out_dir*.
 
     *options* maps a kind to keyword arguments for its ``fit``. Each table the
     kinds need (sites, graphs) is read once and shared.
+
+    *grid* (``fine``, ``medium`` or ``coarse``) is the temperature level the
+    models are fitted on. Below ``fine`` a model predicts the rest of the
+    stored grid by interpolation in 1/T, is scored there like any other, and
+    is saved as ``<kind>_<grid>`` so it sits beside the fine one.
     """
+    grid = check_level(grid)
     out = Path(out_dir)
     classes = []
     for kind in kinds:
@@ -352,10 +360,14 @@ def train_all(
     graphs = graph_entry[0] if graph_entry is not None else None
     saved = []
     for kind, cls in zip(kinds, classes, strict=True):
-        log(f"training {kind} ...")
         table, rows = tables[_table_kind(cls)]
+        name = kind if grid == DEFAULT_GRID else f"{kind}_{grid}"
+        columns = grid_columns(table.temperatures, grid)
+        if grid != DEFAULT_GRID:
+            table = table.on_columns(columns)
+        log(f"training {name} on {len(columns)} of {len(sites.temperatures)} temperatures ...")
         fit_options = dict((options or {}).get(kind) or {})
-        checkpoint = out / f"{kind}.checkpoint" if cls.resumable else None
+        checkpoint = out / f"{name}.checkpoint" if cls.resumable else None
         if checkpoint is not None:
             fit_options.setdefault("checkpoint", checkpoint)
             log(f"  checkpoint {fit_options['checkpoint']} (re-run the same command to resume)")
@@ -363,11 +375,16 @@ def train_all(
             kind,
             table,
             split,
+            name=name,
             rows=rows,
             data_file=Path(data).name,
             options=fit_options,
             log=log,
         )
+        model.meta["grid"] = grid
+        if grid != DEFAULT_GRID:
+            model.meta["output_temperatures"] = list(sites.temperatures)
+            model.meta["label"] = f"{cls.label} ({grid} grid)"
         if not model.complete:
             log(f"{kind}: this worker's part is done; the last worker to finish saves the model")
             continue
@@ -453,7 +470,7 @@ def format_uncertainty(meta: dict[str, Any]) -> str:
     cells = table.get("cells") or {}
     if not cells:
         return ""
-    col = reference_column(meta.get("temperatures") or [REFERENCE_TEMPERATURE])
+    col = reference_column(_output_grid(meta))
     radii = [str(r) for r in range(N_RADII, -1, -1)]
     lines = ["  uncertainty — validation σ (‰) at ~298 K by match radius R5 … R0 [sites]"]
     for element, by_radius in cells.items():
@@ -467,6 +484,12 @@ def format_uncertainty(meta: dict[str, Any]) -> str:
             parts.append(f"all {overall['rmse'][col]:.3g}")
         lines.append(f"  {element:<3}" + "  ".join(parts))
     return "\n".join(lines)
+
+
+def _output_grid(meta: dict[str, Any]) -> list[float]:
+    return list(
+        meta.get("output_temperatures") or meta.get("temperatures") or [REFERENCE_TEMPERATURE]
+    )
 
 
 def format_scores(meta: dict[str, Any]) -> str:

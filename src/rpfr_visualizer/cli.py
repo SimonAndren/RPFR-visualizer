@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from rpfr_visualizer.io.search import INDEX_FILENAME, default_index_path
+from rpfr_visualizer.io.temperature_grids import DEFAULT_GRID, GRID_LEVELS
 
 
 def _catalog_from_args(args: argparse.Namespace):
@@ -212,7 +213,14 @@ def _cmd_models_train(args: argparse.Namespace) -> int:
 
     try:
         train_all(
-            args.kinds, args.data, split, out, progress=progress, log=log, options={"mpnn": mpnn}
+            args.kinds,
+            args.data,
+            split,
+            out,
+            progress=progress,
+            log=log,
+            options={"mpnn": mpnn},
+            grid=args.grid,
         )
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
@@ -472,6 +480,13 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--data", required=True, help="the .h5 file the split was made from")
     train.add_argument("--split", default="data/models/split.json", help="split file")
     train.add_argument("--out", default=None, help="output directory (default: beside --split)")
+    train.add_argument(
+        "--grid",
+        choices=GRID_LEVELS,
+        default=DEFAULT_GRID,
+        help="temperatures to fit: every stored one (fine), 29 of 72 (medium) or 16 (coarse); "
+        "the rest are interpolated in 1/T and the model is saved as <kind>_<grid>",
+    )
     train.add_argument("-q", "--quiet", action="store_true", help="no progress bar")
     mpnn = train.add_argument_group(
         "mpnn",

@@ -14,6 +14,7 @@ differently.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import re
@@ -121,6 +122,15 @@ class SiteTable:
     def path_depths(self) -> np.ndarray:
         """Bond count of each entry of :attr:`path_vocab`."""
         return np.array([path_depth(p) for p in self.path_vocab], dtype=np.int16)
+
+    def on_columns(self, columns: Sequence[int] | np.ndarray) -> SiteTable:
+        """The same sites with only the temperature *columns* of the target."""
+        cols = np.asarray(columns, dtype=np.int64)
+        return dataclasses.replace(
+            self,
+            y=self.y[:, cols],
+            temperatures=tuple(self.temperatures[i] for i in cols),
+        )
 
     @cached_property
     def env_hashes(self) -> np.ndarray:

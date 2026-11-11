@@ -22,6 +22,7 @@ from rpfr_visualizer.analysis.temperature import (
     INTERPOLATION_METHODS,
     parse_method,
 )
+from rpfr_visualizer.io.temperature_grids import GRID_LEVELS, check_level, grid_temperatures
 from rpfr_visualizer.viz.colors import quantity_symbol
 from rpfr_visualizer.viz.depict import site_anchor_options
 from rpfr_visualizer.viz.explorer import ExplorerController, ExplorerState
@@ -151,6 +152,12 @@ def state_payload(controller: ExplorerController) -> dict[str, Any]:
     settings["kind"] = state.kind.value
 
     grid = controller.temperatures_for_display
+    stored = controller.temperatures
+    on_grid = state.temperature_is_on_grid(stored)
+    if on_grid and not any(math.isclose(t, state.temperature) for t in grid):
+        # A coarser level than the temperature on screen: keep it listed, so the
+        # picker never shows a stored temperature as "another temperature".
+        grid = tuple(sorted((*grid, float(state.temperature))))
     return {
         "ready": True,
         "dataset": controller.dataset,
@@ -159,7 +166,11 @@ def state_payload(controller: ExplorerController) -> dict[str, Any]:
         "beta_source": state.beta_source,
         "beta_sources": beta_source_options(controller),
         "temperatures": [float(t) for t in grid],
-        "on_grid": state.temperature_is_on_grid(controller.temperatures),
+        "temperature_grids": [
+            {"value": level, "label": f"{level} ({len(grid_temperatures(stored, level))})"}
+            for level in GRID_LEVELS
+        ],
+        "on_grid": on_grid,
         "elements": list(ELEMENTS),
         "quantities": [{"value": v, "label": label} for v, label in QUANTITIES],
         "reference_modes": [
@@ -334,6 +345,9 @@ def coerce_setting(name: str, value: Any, *, grid: Sequence[float] | None = None
         from rpfr_visualizer.gui.download import parse_temperature_list
 
         return parse_temperature_list(value, grid=grid)
+
+    if name == "temperature_grid":
+        return check_level(str(value or ""))
 
     if name == "derived_aggregation":
         if value not in {"mean", "max"}:
