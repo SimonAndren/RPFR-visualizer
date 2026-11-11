@@ -114,6 +114,19 @@ def test_index_build_accepts_a_dataset_subset() -> None:
     assert args.datasets == ["qm9s_v2.2", "qm9s_skip"]
 
 
+def test_index_build_names_the_datasets_it_has(synthetic_h5_path, tmp_path) -> None:
+    """A wrong --datasets name is a message listing the right ones, not a traceback."""
+    import shutil
+
+    from rpfr_visualizer.cli import main
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    shutil.copy(synthetic_h5_path, raw / "qm9s_v2.6_1pt.h5")
+    with pytest.raises(SystemExit, match=r"No dataset 'nope'.*Available: "):
+        main(["index", "build", "--raw", str(raw), "--datasets", "nope"])
+
+
 def test_index_info_and_verify_take_a_path() -> None:
     assert parse(["index", "info", "a.sqlite"]).path == "a.sqlite"
     verify = parse(["index", "verify", "b.sqlite", "--raw", "data/raw"])
