@@ -50,6 +50,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The quantity is called RPFR everywhere, as in the papers, never β. Labels,
+  docs, docstrings and notebooks say RPFR; the one-compound mass-law exponent
+  ln RPFR(¹⁷O) / ln RPFR(¹⁸O) is shown as ¹⁷/¹⁸κ instead of λ (the papers keep
+  λ for the two-compound law). `docs/gui.md` now gives the schema 2.6 counts
+- **Breaking — CSV download:** the columns `beta`, `reference_beta`,
+  `beta_method`, `beta_source` and `beta_sigma_permil` are now `rpfr`,
+  `reference_rpfr`, `rpfr_method`, `rpfr_source` and `rpfr_sigma_permil`
+- **Breaking — browser API (JSON):** the quantity value `"beta"` is `"rpfr"`;
+  the state keys `beta_source`, `beta_sources`, `beta_method` and
+  `beta_methods` and the derived-panel payload key `beta` are now `rpfr…`, and
+  `POST /api/state` takes `rpfr_method`. `SiteRecord.to_dict()` writes `rpfr`,
+  and the element statistics cache stores `rpfr` (old cache files still load)
+- **Breaking — Python names**, each kept as a deprecated alias that emits
+  `DeprecationWarning`:
+  - `SiteRecord.beta`, `SiteRecord.beta_sigma` (attributes and constructor
+    keywords) → `rpfr`, `rpfr_sigma`; `SiteRecord.beta_at()` and
+    `MoleculeRecord.beta_at()` → `rpfr_at()`
+  - `interpolate_beta()`, `beta_curve()`, `beta_at_temperature()` (and their
+    `betas=` keyword) → `interpolate_rpfr()`, `rpfr_curve()`,
+    `rpfr_at_temperature()` (`rpfrs=`); `BetaAtResult` → `RpfrAtResult`
+  - `AnalysisKind.BETA` → `AnalysisKind.RPFR` (`AnalysisKind("beta")` still
+    resolves); `AnalysisRequest.beta_method` → `rpfr_method`; the preset
+    `cold_beta` → `cold_rpfr`
+  - `ElementQuantityStats.beta` → `rpfr`, `ElementStatsCache.median_beta()` →
+    `median_rpfr()`, `kind="beta"` → `kind="rpfr"`
+  - `ReferenceFrame.resolve_beta()` → `resolve_rpfr()` (a subclass that only
+    defines `resolve_beta` still works); `StandardReference.beta_by_element` →
+    `rpfr_by_element`
+  - `ValidationReport.n_nan_beta`, `n_unphysical_beta` → `n_nan_rpfr`,
+    `n_unphysical_rpfr`
+  - `ExplorerState.beta_source`, `beta_method` → `rpfr_source`, `rpfr_method`;
+    `ExplorerController.available_beta_sources()`, `use_beta_source()`,
+    `beta_source_note()` → `…rpfr…`
+- **Breaking, no alias:** validation issue types `nan_beta` and
+  `unphysical_beta` are `nan_rpfr` and `unphysical_rpfr`, and the summary keys
+  `n_nan_beta`, `n_unphysical_beta` are `n_nan_rpfr`, `n_unphysical_rpfr`;
+  `dataset_stats()` returns `rpfr_at_temperature` and `rpfr_ranges_by_element`
+- Saved model files name their target `1000 ln RPFR (per mil)`. Files saved
+  with the old `1000 ln beta (per mil)` label load as before
 - `models list`, the β-source menu and the model note quote test σ instead of
   MAE
 
