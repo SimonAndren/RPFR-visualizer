@@ -254,7 +254,7 @@ class ExplorerController:
         """
         if name not in self.available_beta_sources():
             raise KeyError(
-                f"No β source {name!r}. Available: {', '.join(self.available_beta_sources())}"
+                f"No RPFR source {name!r}. Available: {', '.join(self.available_beta_sources())}"
             )
         if name == self.state.beta_source:
             return
@@ -300,7 +300,7 @@ class ExplorerController:
     def _missing_array_note(self, what: str) -> str:
         """Why a derived panel is empty: the dataset lacks it, or a model is shown."""
         if self.state.beta_source != DATASET_SOURCE:
-            return f"Models predict β only, not {what}. Switch β to the dataset to see it."
+            return f"Models predict RPFR only, not {what}. Switch RPFR to the dataset to see it."
         return f"This dataset stores no {what} values."
 
     def beta_source_note(self) -> str:
@@ -310,12 +310,12 @@ class ExplorerController:
             return ""
         info = self.models.infos().get(source)
         label = info.label if info else source
-        note = f"β are predicted by the {label} model, not read from the dataset."
+        note = f"RPFR values are predicted by the {label} model, not read from the dataset."
         if info is not None:
             sigma = info.test_sigma()
             if sigma:
                 parts = ", ".join(f"{el} {v:.2f}" for el, v in sigma.items())
-                note += f" Test σ of 1000 ln β at 298 K (‰): {parts}."
+                note += f" Test σ of 1000 ln RPFR at 298 K (‰): {parts}."
             if info.meta.get("uncertainty"):
                 note += (
                     " Each site's ± is the validation σ for its element and how much of"
@@ -534,13 +534,13 @@ class ExplorerController:
             if state.reference_mode == "mol_b":
                 kind = AnalysisKind.BETA
                 note = (
-                    f"Showing β, not {quantity_symbol(state.kind.value)}: "
+                    f"Showing RPFR, not {quantity_symbol(state.kind.value)}: "
                     "this molecule is the reference."
                 )
             elif state.reference_mode == "self":
                 kind = AnalysisKind.BETA
                 note = (
-                    f"Showing β, not {quantity_symbol(state.kind.value)}: "
+                    f"Showing RPFR, not {quantity_symbol(state.kind.value)}: "
                     "the reference site is in the other molecule."
                 )
             elif state.reference_mode in ("none", "element_mean"):
@@ -598,7 +598,7 @@ class ExplorerController:
         if any(abs(float(g) - t) <= 1e-6 for g in self.temperatures):
             return f"{t:g} K is a stored temperature."
         return (
-            f"{t:g} K is not a stored temperature, so β is fitted with "
+            f"{t:g} K is not a stored temperature, so RPFR is fitted with "
             f"{describe_fit(self.state.beta_method)}."
         )
 

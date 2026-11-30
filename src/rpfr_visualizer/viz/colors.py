@@ -133,7 +133,7 @@ def opacity_caption(
 #: The symbol each quantity is written with. One table, so the caption, the
 #: site table and the ranked list cannot name the same quantity differently.
 QUANTITY_SYMBOLS: dict[str, str] = {
-    "beta": "β",
+    "beta": "RPFR",
     "alpha": "α",
     "ln_alpha": "1000 ln α",
     "epsilon": "ε",

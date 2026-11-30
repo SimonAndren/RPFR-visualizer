@@ -350,7 +350,7 @@ def _post_source(session: ExplorerSession, params: dict[str, str], body: Any) ->
     """Take β from the dataset or a trained model. Reloads what is loaded."""
     name = body.get("name")
     if not name:
-        raise ValueError("Which β source? Pass a name.")
+        raise ValueError("Which RPFR source? Pass a name.")
     with session.use() as controller:
         controller.use_beta_source(str(name))
         session.touch(payloads.state_payload)

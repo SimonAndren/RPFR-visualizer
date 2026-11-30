@@ -50,7 +50,7 @@ class StoredQcFlags:
                 "Frequency calculation converged",
                 "Frequency calculation did not converge",
             ),
-            line(self.rpfr_qc_ok, "β values are physical", "Some β values are unphysical"),
+            line(self.rpfr_qc_ok, "RPFR values are physical", "Some RPFR values are unphysical"),
             line(
                 self.tr_converged,
                 "Translations and rotations removed cleanly",

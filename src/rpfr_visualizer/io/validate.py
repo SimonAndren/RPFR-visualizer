@@ -128,7 +128,7 @@ def validate_molecule(mol) -> list[ValidationIssue]:
                     molecule_id=mol.molecule_id,
                     issue_type="unphysical_beta",
                     message=(
-                        f"Unphysical beta for {site.element} at "
+                        f"Unphysical RPFR for {site.element} at "
                         f"atom_index={site.atom_index}: min={min(site.beta):.4f}"
                     ),
                 )

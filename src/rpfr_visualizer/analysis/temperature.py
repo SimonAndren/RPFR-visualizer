@@ -267,11 +267,11 @@ def _fit_ln_beta(
     It is fitted once, so a plot costs one fit rather than one per pixel.
     """
     if temperatures.size < 2:
-        raise ValueError("Need at least two temperature points to interpolate beta")
+        raise ValueError("Need at least two temperature points to interpolate RPFR")
     if np.any(temperatures <= 0):
         raise ValueError("Temperatures must be positive Kelvin")
     if np.any(betas <= 0):
-        raise ValueError("Beta values must be positive for ln(beta) interpolation")
+        raise ValueError("RPFR values must be positive for ln RPFR interpolation")
 
     family, degree = parse_method(method)
     # Sort by 1/T, not by T. The grid is stored out of order (273.15 and
@@ -295,11 +295,11 @@ def _fit_ln_beta_poly(temperatures: np.ndarray, betas: np.ndarray) -> np.poly1d:
     opaque evaluator; :func:`_fit_ln_beta` is what the interpolators use.
     """
     if temperatures.size < 2:
-        raise ValueError("Need at least two temperature points to interpolate beta")
+        raise ValueError("Need at least two temperature points to interpolate RPFR")
     if np.any(temperatures <= 0):
         raise ValueError("Temperatures must be positive Kelvin")
     if np.any(betas <= 0):
-        raise ValueError("Beta values must be positive for ln(beta) interpolation")
+        raise ValueError("RPFR values must be positive for ln RPFR interpolation")
 
     x = 1.0 / temperatures
     y = np.log(betas)
@@ -350,7 +350,7 @@ def interpolate_beta(
     if out_of_range and warn:
         warnings.warn(
             f"Temperature {temperature} K is outside this dataset's range "
-            f"[{low:g}, {high:g}] K; extrapolated beta may be unreliable.",
+            f"[{low:g}, {high:g}] K; extrapolated RPFR may be unreliable.",
             UserWarning,
             stacklevel=2,
         )

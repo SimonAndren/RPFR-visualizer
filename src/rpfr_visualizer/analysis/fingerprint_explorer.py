@@ -59,14 +59,14 @@ CONDITION_PRESETS: dict[str, dict[str, Any]] = {
     "cold_beta": {
         "kind": AnalysisKind.BETA,
         "temperature": 100.0,
-        "description": "Absolute β at 100 K (no reference / standard)",
+        "description": "Absolute RPFR at 100 K (no reference / standard)",
     },
     "vs_standard": {
         "kind": AnalysisKind.EPSILON,
         "temperature": 300.0,
         "reference": "standard",
         "description": (
-            "ε at 300 K vs dataset median β(T) per element "
+            "ε at 300 K vs dataset median RPFR(T) per element "
             "(pass stats= to request_from_preset; optional constant overrides)"
         ),
     },

@@ -44,7 +44,7 @@ WRITABLE_FIELDS: frozenset[str] = frozenset(
 #: Quantities the per-site view can draw. Clumping and mass-law are pair/array
 #: quantities that a per-atom colour cannot represent.
 QUANTITIES: tuple[tuple[str, str], ...] = (
-    (AnalysisKind.BETA.value, "β — partition function ratio"),
+    (AnalysisKind.BETA.value, "RPFR — reduced partition function ratio"),
     (AnalysisKind.ALPHA.value, "α — fractionation factor"),
     (AnalysisKind.LN_ALPHA.value, "1000 ln α (‰)"),
 )

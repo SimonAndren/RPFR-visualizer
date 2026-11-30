@@ -968,7 +968,7 @@ def test_the_download_page_uses_the_explore_wording(indexed_session: ExplorerSes
     _status, preview = call(indexed_session, "GET", "/api/download", query="scope=molecule")
     _status, fragment = call(indexed_session, "GET", "/view/render")
     assert preview["temperature_note"] == fragment["provenance"]["text"]
-    assert preview["quantity_symbol"] == "β"
+    assert preview["quantity_symbol"] == "RPFR"
 
     body = {"download_temperatures": "210, 298.15"}
     assert call(indexed_session, "POST", "/api/state", body=body)[0] == 200

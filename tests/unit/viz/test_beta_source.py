@@ -77,7 +77,7 @@ def test_model_source_is_announced_and_derived_panels_say_why(
     assert not any("predicted" in w for w in controller.warnings())
     controller.use_beta_source("cluster_mean")
     assert any("predicted by the Cluster mean model" in w for w in controller.warnings())
-    assert "Models predict β only" in controller._missing_array_note("clumping")
+    assert "Models predict RPFR only" in controller._missing_array_note("clumping")
 
 
 def test_unknown_source_is_refused(controller: ExplorerController) -> None:

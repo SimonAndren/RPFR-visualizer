@@ -43,6 +43,6 @@ def test_opacity_caption_names_every_element_scale() -> None:
     text = opacity_caption(
         kind="beta", temperature=298.15, ranges=[("C", 1.02, 1.2), ("O", 1.04, 1.1)]
     )
-    assert text.startswith("Opacity shows the magnitude of β for each element")
+    assert text.startswith("Opacity shows the magnitude of RPFR for each element")
     assert "C 1.02 to 1.2" in text and "O 1.04 to 1.1" in text
     assert opacity_caption(kind="beta", temperature=298.15, ranges=[]) == ""

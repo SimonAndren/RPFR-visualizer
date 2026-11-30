@@ -162,7 +162,7 @@ def test_slot_b_falls_back_to_beta_and_says_why(controller: ExplorerController, 
     payload = controller.render_payload()
     assert payload.kind_b == AnalysisKind.BETA
     # ...and names what it replaced, so the substitution is never silent.
-    assert "Showing β, not ε" in payload.note_b
+    assert "Showing RPFR, not ε" in payload.note_b
     assert payload.label_b.startswith(f"{controller.dataset}:{keys[1]} [beta]")
 
 

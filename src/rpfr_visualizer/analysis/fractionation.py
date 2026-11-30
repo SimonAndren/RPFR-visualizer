@@ -17,7 +17,7 @@ from rpfr_visualizer.io.loader import Molecule
 def alpha(beta_target: float, beta_ref: float) -> float:
     """Compute fractionation factor alpha = beta_target / beta_ref."""
     if beta_ref == 0:
-        raise ValueError("Reference beta must be non-zero")
+        raise ValueError("Reference RPFR must be non-zero")
     return beta_target / beta_ref
 
 

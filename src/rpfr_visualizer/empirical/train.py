@@ -494,7 +494,7 @@ def _output_grid(meta: dict[str, Any]) -> list[float]:
 
 def format_scores(meta: dict[str, Any]) -> str:
     """A short table of test σ, bias, MAE and R² at the reference temperature."""
-    lines = [f"{meta.get('label', '')} — test set, 1000 ln β (‰) at ~298 K"]
+    lines = [f"{meta.get('label', '')} — test set, 1000 ln RPFR (‰) at ~298 K"]
     lines.append(f"  {'el':<3}{'sites':>9}{'σ':>9}{'bias':>9}{'MAE':>9}{'R²':>8}  hyperparameters")
     hyper = meta.get("hyperparameters", {})
     # Per element for the baselines; one shared setting for a network.

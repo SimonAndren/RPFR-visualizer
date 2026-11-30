@@ -241,7 +241,7 @@ def quantity_section(controller: ExplorerController) -> Section:
         # Site-level quantities only: clumping and mass-law are pair/array
         # quantities that this per-site view cannot draw.
         options=[
-            ("beta (stored)", AnalysisKind.BETA),
+            ("RPFR (stored)", AnalysisKind.BETA),
             ("alpha", AnalysisKind.ALPHA),
             ("epsilon", AnalysisKind.EPSILON),
             ("ln alpha", AnalysisKind.LN_ALPHA),

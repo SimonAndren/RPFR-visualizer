@@ -350,7 +350,7 @@ def _cmd_gui(args: argparse.Namespace) -> int:
         data_dir = str(demo.root)
         index_path = str(demo.index_path)
         print(
-            "\nThis is a SYNTHETIC demo. Its five molecules and every beta value\n"
+            "\nThis is a SYNTHETIC demo. Its five molecules and every RPFR value\n"
             "in them are invented, and say nothing about real isotope chemistry.\n"
             "It exists so the interface can be tried without a download.\n",
             flush=True,
@@ -462,7 +462,7 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("--drive", default=None, help="cross-check against the drive root")
     verify.set_defaults(func=_cmd_index_verify)
 
-    models = sub.add_parser("models", help="train and inspect empirical beta models")
+    models = sub.add_parser("models", help="train and inspect empirical RPFR models")
     models_sub = models.add_subparsers(dest="models_command", required=True)
 
     split = models_sub.add_parser("split", help="write the train/validation/test split")
