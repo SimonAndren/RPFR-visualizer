@@ -20,7 +20,7 @@ import pytest
 
 h5py = pytest.importorskip("h5py")
 
-from rpfr_visualizer.analysis.temperature import interpolate_beta  # noqa: E402
+from rpfr_visualizer.analysis.temperature import interpolate_rpfr  # noqa: E402
 from rpfr_visualizer.io.loader import QM9sDataset  # noqa: E402
 
 #: The 2.2 grid: ascending, fifteen values, up to 500 K.
@@ -73,7 +73,7 @@ def test_the_two_new_temperatures_are_visible(v2_2_file: Path) -> None:
 def test_the_grid_is_not_silently_reordered(v2_2_file: Path) -> None:
     """2.0 stored the chemistry temperatures last; 2.2 stores them in place.
 
-    Column order is how beta is matched to a temperature, so a reorder here
+    Column order is how RPFR is matched to a temperature, so a reorder here
     would mislabel every value rather than merely look untidy.
     """
     dataset = QM9sDataset(v2_2_file)
@@ -89,11 +89,11 @@ def test_a_temperature_this_file_stores_is_not_called_an_extrapolation() -> None
     """
     import warnings
 
-    betas = tuple(float(np.exp(30.0 / t)) for t in GRID_2_2)
+    rpfrs = tuple(float(np.exp(30.0 / t)) for t in GRID_2_2)
 
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        result = interpolate_beta(GRID_2_2, betas, 460.0, warn=True)
+        result = interpolate_rpfr(GRID_2_2, rpfrs, 460.0, warn=True)
 
     assert not [w for w in caught if issubclass(w.category, UserWarning)]
     assert result.out_of_range is False
@@ -101,9 +101,9 @@ def test_a_temperature_this_file_stores_is_not_called_an_extrapolation() -> None
 
 
 def test_beyond_the_stored_range_still_warns() -> None:
-    betas = tuple(float(np.exp(30.0 / t)) for t in GRID_2_2)
+    rpfrs = tuple(float(np.exp(30.0 / t)) for t in GRID_2_2)
     with pytest.warns(UserWarning, match=r"\[20, 500\] K"):
-        result = interpolate_beta(GRID_2_2, betas, 600.0, warn=True)
+        result = interpolate_rpfr(GRID_2_2, rpfrs, 600.0, warn=True)
     assert result.out_of_range is True
 
 
@@ -132,20 +132,20 @@ def test_a_molecule_with_no_rdkit_annotations_still_loads(tmp_path: Path) -> Non
     assert len(molecule.sites) == 2
     assert molecule.smiles == ""
     assert molecule.sites[0].local_smiles == ("", "", "", "", "")
-    # The beta values are real even when the structure annotations are not.
-    assert np.isfinite(molecule.sites[0].beta_at(298.15, warn=False))
+    # The RPFR values are real even when the structure annotations are not.
+    assert np.isfinite(molecule.sites[0].rpfr_at(298.15, warn=False))
 
 
 def test_fluorine_reads_as_undefined_rather_than_zero(v2_2_file: Path) -> None:
     """NaN in 2.2 means "not defined", not "missing".
 
-    Fluorine is monoisotopic, so it has no beta at all. Coercing that to 0.0
+    Fluorine is monoisotopic, so it has no RPFR at all. Coercing that to 0.0
     would put an F site at the bottom of every ranking as though it were the
     weakest rather than absent, and 0 is a value the colour scale would map.
     """
     molecule = QM9sDataset(v2_2_file).get_molecule(8)
     fluorine = next(s for s in molecule.sites if s.element == "F")
-    assert np.isnan(fluorine.beta_at(298.15, warn=False))
+    assert np.isnan(fluorine.rpfr_at(298.15, warn=False))
 
 
 def test_an_undefined_value_reaches_the_client_as_null(v2_2_file: Path) -> None:
@@ -156,8 +156,8 @@ def test_an_undefined_value_reaches_the_client_as_null(v2_2_file: Path) -> None:
 
     molecule = QM9sDataset(v2_2_file).get_molecule(8)
     fluorine = next(s for s in molecule.sites if s.element == "F")
-    encoded = json.loads(json.dumps(jsonable({"beta": fluorine.beta_at(298.15, warn=False)})))
-    assert encoded["beta"] is None
+    encoded = json.loads(json.dumps(jsonable({"rpfr": fluorine.rpfr_at(298.15, warn=False)})))
+    assert encoded["rpfr"] is None
 
 
 def _write_geometry_mismatch(path: Path) -> None:

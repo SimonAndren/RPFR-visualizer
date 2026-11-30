@@ -17,7 +17,7 @@ def test_subsample_loads(subsample_h5_path):
     mol = ds.get_molecule(ds.molecule_ids[0])
     assert mol.smiles
     assert len(mol.sites) == mol.n_atoms
-    assert mol.sites[0].beta_at(300.0) > 0
+    assert mol.sites[0].rpfr_at(300.0) > 0
 
 
 def test_subsample_integration_auto(subsample_h5_path):

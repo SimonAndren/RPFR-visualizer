@@ -39,7 +39,7 @@ def test_the_controls_are_populated_from_the_server(ui: Ui) -> None:
     assert {"C", "H"} <= set(elements)
 
     quantities = ui.page.eval_on_selector_all("#kind option", "nodes => nodes.map(n => n.value)")
-    assert "beta" in quantities
+    assert "rpfr" in quantities
 
     temperatures = ui.page.eval_on_selector_all(
         "#temperature option", "nodes => nodes.map(n => n.value)"
@@ -81,7 +81,7 @@ def test_an_off_grid_temperature_is_announced(ui: Ui) -> None:
 def test_the_reference_control_appears_only_when_it_is_needed(ui: Ui) -> None:
     """Absent, not disabled: a disabled control asks why it cannot be clicked."""
     ui.open()
-    ui.set_control("kind", "beta")
+    ui.set_control("kind", "rpfr")
     assert not ui.visible("reference-field")
 
     ui.set_control("kind", "ln_alpha")

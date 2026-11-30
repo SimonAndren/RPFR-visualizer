@@ -1,6 +1,8 @@
-"""Empirical models: split, fitting, persistence, and swapping β on a molecule."""
+"""Empirical models: split, fitting, persistence, and swapping RPFR on a molecule."""
 
 from __future__ import annotations
+
+import json
 
 import numpy as np
 import pytest
@@ -20,7 +22,7 @@ from rpfr_visualizer.empirical import (
     train_all,
     train_model,
 )
-from rpfr_visualizer.empirical.base import pack_strings, unpack_strings
+from rpfr_visualizer.empirical.base import pack_strings, read_meta, unpack_strings
 from rpfr_visualizer.empirical.sites import path_depth
 from rpfr_visualizer.io.schema import MoleculeRecord, SiteRecord
 
@@ -40,7 +42,7 @@ BASE = {"C": (10.0, 6.0, 4.0), "H": (50.0, 30.0, 20.0)}
 
 
 def _additive_molecule(mol_id: int, rng: np.random.Generator) -> MoleculeRecord:
-    """A fake molecule whose ln β is exactly bond-additive."""
+    """A fake molecule whose ln RPFR is exactly bond-additive."""
     sites = []
     for atom in range(6):
         element = "C" if atom < 2 else "H"
@@ -53,7 +55,7 @@ def _additive_molecule(mol_id: int, rng: np.random.Generator) -> MoleculeRecord:
                 molecule_id=mol_id,
                 atom_index=atom,
                 element=element,
-                beta=tuple(np.exp(y / 1000.0)),
+                rpfr=tuple(np.exp(y / 1000.0)),
                 temperatures=TEMPS,
                 local_smiles=(r1, r1 + "|" + "".join(sorted(paths)), "", "", ""),
                 bond_order=paths,
@@ -127,7 +129,7 @@ def test_site_table_reads_targets_and_descriptors(additive):
     molecules, table, _split = additive
     assert len(table) == 6 * len(molecules)
     first = molecules[0].sites[0]
-    np.testing.assert_allclose(table.y[0], to_target(np.array(first.beta)))
+    np.testing.assert_allclose(table.y[0], to_target(np.array(first.rpfr)))
     rows, ids, counts = table.paths_coo(np.array([0]), max_depth=1)
     got = {table.path_vocab[i]: c for i, c in zip(ids, counts, strict=True)}
     expected = {p: first.bond_order.count(p) for p in first.bond_order if path_depth(p) == 1}
@@ -168,7 +170,7 @@ def test_cluster_mean_falls_back_to_narrower_radius_then_element_mean(additive):
                         molecule_id=999,
                         atom_index=0,
                         element="C",
-                        beta=(1.1, 1.1, 1.1),
+                        rpfr=(1.1, 1.1, 1.1),
                         temperatures=TEMPS,
                         local_smiles=("nowhere", "never", "", "", ""),
                         bond_order=["C-H"],
@@ -209,7 +211,7 @@ def test_unknown_kind_is_refused(additive):
 # ------------------------------------------------------- applying a model
 
 
-def test_apply_model_replaces_beta_and_tags_the_source(additive):
+def test_apply_model_replaces_rpfr_and_tags_the_source(additive):
     molecules, table, split = additive
     model = train_model("bond_additivity", table, split)
     swapped = apply_model(molecules[0], model)
@@ -217,7 +219,7 @@ def test_apply_model_replaces_beta_and_tags_the_source(additive):
     assert all(site.source == swapped.source for site in swapped.sites)
     assert swapped.smiles == molecules[0].smiles
     np.testing.assert_allclose(
-        [s.beta for s in swapped.sites], [s.beta for s in molecules[0].sites], rtol=1e-6
+        [s.rpfr for s in swapped.sites], [s.rpfr for s in molecules[0].sites], rtol=1e-6
     )
 
 
@@ -238,7 +240,7 @@ def test_molecule_without_descriptors_gets_nan_not_a_guess(additive):
         n_atoms=1,
         sites=[
             SiteRecord(
-                molecule_id=1, atom_index=0, element="C", beta=(1.0,) * 3, temperatures=TEMPS
+                molecule_id=1, atom_index=0, element="C", rpfr=(1.0,) * 3, temperatures=TEMPS
             )
         ],
     )
@@ -289,3 +291,18 @@ def test_models_train_on_the_real_subsample(subsample_h5_path, tmp_path):
         test = load_model(path).meta["test"]
         assert test["C"]["r2_ref"] > 0.8
         assert test["H"]["coverage"] == 1.0
+
+
+def test_model_files_name_the_target_rpfr_and_old_files_still_load(synthetic_h5_path, tmp_path):
+    split = split_hdf5(synthetic_h5_path, n_train=1, n_test=1)
+    (path,) = train_all(["cluster_mean"], synthetic_h5_path, split, tmp_path, log=lambda _m: None)
+    assert read_meta(path)["target"] == "1000 ln RPFR (per mil)"
+
+    # A file saved before the rename to RPFR names the target with beta.
+    with np.load(path, allow_pickle=False) as data:
+        arrays = {name: data[name] for name in data.files}
+    meta = json.loads(bytes(arrays["__meta__"]).decode("utf-8"))
+    meta["target"] = "1000 ln beta (per mil)"
+    arrays["__meta__"] = np.frombuffer(json.dumps(meta).encode("utf-8"), dtype=np.uint8)
+    np.savez(path, **arrays)
+    assert isinstance(load_model(path), ClusterMeanModel)

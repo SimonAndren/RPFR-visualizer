@@ -4,11 +4,11 @@ Atoms are nodes and bonds are edges (:mod:`.graphs`). Each atom starts from its
 element, degree, hybridization, aromaticity and hydrogen count; each bond
 carries its type and its length. A few rounds of message passing let every
 atom see its neighbourhood, and then an element-specific head reads off
-``1000 ln β``::
+``1000 ln RPFR``::
 
     h⁰ = embed(atom features)
     hᵏ⁺¹ = norm(hᵏ + update(hᵏ, Σ_neighbours message(hᵏ, h_nb, bond)))
-    1000 ln β(T) = mean_e(T) + std_e(T) · head_e(hᴸ)
+    1000 ln RPFR(T) = mean_e(T) + std_e(T) · head_e(hᴸ)
 
 By default every grid temperature gets its own network, trained, early-stopped
 and selected on validation independently of the others; one file holds them
@@ -145,7 +145,7 @@ def _summary(values: Sequence[Any]) -> Any:
 
 @register
 class MPNNModel(GraphTableModel):
-    """Per-atom ``1000 ln β`` from message-passing networks, one head per element."""
+    """Per-atom ``1000 ln RPFR`` from message-passing networks, one head per element."""
 
     kind = "mpnn"
     label = "MPNN"

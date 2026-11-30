@@ -164,7 +164,7 @@ def train_model(
         {
             "label": cls.label,
             "temperatures": list(table.temperatures),
-            "target": "1000 ln beta (per mil)",
+            "target": "1000 ln RPFR (per mil)",
             "split": {
                 "fingerprint": split.fingerprint,
                 "seed": split.seed,
@@ -192,7 +192,7 @@ def predict_sites(
     *,
     graphs: GraphTable | None = None,
 ) -> np.ndarray:
-    """*model*'s ``1000 ln β`` for *rows* of *sites*, whatever table it reads.
+    """*model*'s ``1000 ln RPFR`` for *rows* of *sites*, whatever table it reads.
 
     A graph model is run on the molecules of *rows* in *graphs* (which must
     hold them) and its atoms are matched to the site rows by molecule key and
@@ -494,7 +494,7 @@ def _output_grid(meta: dict[str, Any]) -> list[float]:
 
 def format_scores(meta: dict[str, Any]) -> str:
     """A short table of test σ, bias, MAE and R² at the reference temperature."""
-    lines = [f"{meta.get('label', '')} — test set, 1000 ln β (‰) at ~298 K"]
+    lines = [f"{meta.get('label', '')} — test set, 1000 ln RPFR (‰) at ~298 K"]
     lines.append(f"  {'el':<3}{'sites':>9}{'σ':>9}{'bias':>9}{'MAE':>9}{'R²':>8}  hyperparameters")
     hyper = meta.get("hyperparameters", {})
     # Per element for the baselines; one shared setting for a network.

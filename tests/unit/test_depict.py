@@ -20,13 +20,13 @@ pytest.importorskip("rdkit")
 def _mol() -> MoleculeRecord:
     # Heavy atoms first (QM9s convention), then H — matches CC=O + 4H
     sites = [
-        SiteRecord(molecule_id=1, atom_index=0, element="C", beta=(1.1,), temperatures=(300.0,)),
-        SiteRecord(molecule_id=1, atom_index=1, element="C", beta=(1.2,), temperatures=(300.0,)),
-        SiteRecord(molecule_id=1, atom_index=2, element="O", beta=(1.05,), temperatures=(300.0,)),
-        SiteRecord(molecule_id=1, atom_index=3, element="H", beta=(1.0,), temperatures=(300.0,)),
-        SiteRecord(molecule_id=1, atom_index=4, element="H", beta=(1.0,), temperatures=(300.0,)),
-        SiteRecord(molecule_id=1, atom_index=5, element="H", beta=(1.0,), temperatures=(300.0,)),
-        SiteRecord(molecule_id=1, atom_index=6, element="H", beta=(1.0,), temperatures=(300.0,)),
+        SiteRecord(molecule_id=1, atom_index=0, element="C", rpfr=(1.1,), temperatures=(300.0,)),
+        SiteRecord(molecule_id=1, atom_index=1, element="C", rpfr=(1.2,), temperatures=(300.0,)),
+        SiteRecord(molecule_id=1, atom_index=2, element="O", rpfr=(1.05,), temperatures=(300.0,)),
+        SiteRecord(molecule_id=1, atom_index=3, element="H", rpfr=(1.0,), temperatures=(300.0,)),
+        SiteRecord(molecule_id=1, atom_index=4, element="H", rpfr=(1.0,), temperatures=(300.0,)),
+        SiteRecord(molecule_id=1, atom_index=5, element="H", rpfr=(1.0,), temperatures=(300.0,)),
+        SiteRecord(molecule_id=1, atom_index=6, element="H", rpfr=(1.0,), temperatures=(300.0,)),
     ]
     return MoleculeRecord(molecule_id=1, smiles="CC=O", sites=sites, n_atoms=7)
 
@@ -227,10 +227,10 @@ def test_a_locant_is_drawn_beside_the_atom_not_over_it() -> None:
 
 def _single_heavy_atom(smiles: str, element: str, n_h: int) -> MoleculeRecord:
     sites = [
-        SiteRecord(molecule_id=1, atom_index=0, element=element, beta=(1.2,), temperatures=(300.0,))
+        SiteRecord(molecule_id=1, atom_index=0, element=element, rpfr=(1.2,), temperatures=(300.0,))
     ]
     sites += [
-        SiteRecord(molecule_id=1, atom_index=i, element="H", beta=(1.0,), temperatures=(300.0,))
+        SiteRecord(molecule_id=1, atom_index=i, element="H", rpfr=(1.0,), temperatures=(300.0,))
         for i in range(1, n_h + 1)
     ]
     return MoleculeRecord(molecule_id=1, smiles=smiles, sites=sites, n_atoms=1 + n_h)
@@ -307,7 +307,7 @@ def test_hydrogen_filter_explains_the_bare_skeleton() -> None:
 
 def test_missing_smiles_reports_why_nothing_was_drawn() -> None:
     sites = [
-        SiteRecord(molecule_id=2, atom_index=0, element="C", beta=(1.1,), temperatures=(300.0,))
+        SiteRecord(molecule_id=2, atom_index=0, element="C", rpfr=(1.1,), temperatures=(300.0,))
     ]
     mol = MoleculeRecord(molecule_id=2, smiles="", sites=sites, n_atoms=1)
 
@@ -318,7 +318,7 @@ def test_missing_smiles_reports_why_nothing_was_drawn() -> None:
 
 def test_unparseable_smiles_reports_why() -> None:
     sites = [
-        SiteRecord(molecule_id=3, atom_index=0, element="C", beta=(1.1,), temperatures=(300.0,))
+        SiteRecord(molecule_id=3, atom_index=0, element="C", rpfr=(1.1,), temperatures=(300.0,))
     ]
     mol = MoleculeRecord(molecule_id=3, smiles="not a molecule", sites=sites, n_atoms=1)
 

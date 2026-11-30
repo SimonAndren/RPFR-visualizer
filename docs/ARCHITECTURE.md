@@ -43,7 +43,7 @@ frequencies, assignment, annotation, RPFR, provenance). See [qc.md](qc.md).
 |--------|------|
 | `reference.py`, `analyze.py` | Reference frames and the α / 1000 ln α quantities |
 | `fractionation.py`, `clumping.py`, `mass_law.py` | Per-site fractionation, clumped Δ, the triple-oxygen mass law |
-| `temperature.py` | Off-grid β from ln β against 1/T: local quadratic (default), monotone spline, or polynomial |
+| `temperature.py` | Off-grid RPFR from ln RPFR against 1/T: local quadratic (default), monotone spline, or polynomial |
 | `element_stats.py` | Cached per-element percentiles that scale the opacity |
 | `functional_groups.py` | Curated SMARTS presets and site-level group matching |
 | `fingerprint_explorer.py` | Site ranking and local-environment grouping |
@@ -54,7 +54,7 @@ frequencies, assignment, annotation, RPFR, provenance). See [qc.md](qc.md).
 | Module | Role |
 |--------|------|
 | `split.py` | `DatasetSplit`: the shared train / validation / test split, by molecule |
-| `sites.py` | `SiteTable`: per-site `1000 ln β` with interned bond paths and environments |
+| `sites.py` | `SiteTable`: per-site `1000 ln RPFR` with interned bond paths and environments |
 | `graphs.py` | `GraphTable`: molecules as one disjoint graph, bonds inferred from `bond_order` |
 | `base.py` | `EmpiricalModel`, the kind registry, the pickle-free `.npz` format |
 | `bond_additivity.py`, `cluster_mean.py` | The two baseline models |
@@ -62,7 +62,7 @@ frequencies, assignment, annotation, RPFR, provenance). See [qc.md](qc.md).
 | `metrics.py` | Per-element scores: bias, error variance and σ (RMSE); the normalised-MSE tuning score |
 | `uncertainty.py` | Training-environment coverage (`environments.npz`), σ per element and match radius |
 | `train.py` | Fit, tune on validation, score on test, measure uncertainty; `evaluate_saved` re-scores without refitting |
-| `store.py` | `ModelStore` and `apply_model`, which the explorer uses to swap β and attach each site's σ |
+| `store.py` | `ModelStore` and `apply_model`, which the explorer uses to swap RPFR and attach each site's σ |
 
 It depends only on `io/`, plus torch for the MPNN (the optional `models` extra).
 The explorer controller uses it. See [models.md](models.md).

@@ -1,9 +1,9 @@
-"""Bond additivity: a site's ``1000 ln β`` as a sum of bond-path increments.
+"""Bond additivity: a site's ``1000 ln RPFR`` as a sum of bond-path increments.
 
 The site's isotope sensitivity is written as an element baseline plus one
 increment per bond path leaving the site::
 
-    1000 ln β(site, T) = b_e(T) + Σ_p  n_p · w_p(T)
+    1000 ln RPFR(site, T) = b_e(T) + Σ_p  n_p · w_p(T)
 
 where *p* runs over the paths in the site's ``bond_order`` entry (``C-H``,
 ``C-C=O``, ``C-N-C-H`` ...) and *n_p* is how often it occurs. Depth 1 is the

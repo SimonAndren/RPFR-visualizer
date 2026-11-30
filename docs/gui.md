@@ -23,15 +23,15 @@ the build takes about a second; a second run reuses what is there.
 **The demo's numbers are invented.** It is a valid schema 2.0 file on the real
 temperature grid, and its five molecules are picked to cover what the interface
 has to render — a clean molecule, a QC failure, a translation/rotation warning,
-a site-label mismatch — but no β in it was computed from anything. It registers
+a site-label mismatch — but no RPFR in it was computed from anything. It registers
 under the dataset name `demo` so the picker says so while you are looking at it.
 Use it to check that the software runs and to learn the controls; never to read
 a number off. `--demo` refuses to combine with `--data` or `--drive`.
 
 ## What you are looking at
 
-For every atom in a molecule the database stores **β**, the reduced isotopic
-partition function ratio, across a grid of temperatures. A site with a large β
+For every atom in a molecule the database stores the reduced isotopic
+partition function ratio (**RPFR**), across a grid of temperatures. A site with a large RPFR
 concentrates the heavy isotope. The explorer draws those values onto the
 molecule: **colour is the element** (canonical CPK — carbon black, nitrogen
 blue, oxygen red) and **opacity is the magnitude of the RPFR for that
@@ -59,8 +59,8 @@ Three quantities are offered:
 
 | Shown as | Meaning |
 |---|---|
-| `β — partition function ratio` | read from the database; needs no reference |
-| `α — fractionation factor` | β ÷ a reference β; 1 means no fractionation |
+| `RPFR — reduced partition function ratio` | read from the database; needs no reference |
+| `α — fractionation factor` | RPFR ÷ a reference RPFR; 1 means no fractionation |
 | `1000 ln α (‰)` | α in per mil, the isotope-geochemistry convention |
 
 ε = 1000 (α − 1) is not offered. For effects of the size seen here it is
@@ -69,17 +69,17 @@ numbers in one dropdown only invited the question of which to use. It remains
 available from Python as `AnalysisKind.EPSILON`.
 
 `clumping` and `mass_law` are not in that list, because the per-atom colour
-normalises against cached dataset percentiles and those exist for β and α
+normalises against cached dataset percentiles and those exist for RPFR and α
 only. They have their own place — the **Derived** panel — where an absolute
 scale is fine:
 
 | Shown as | What it is |
 |---|---|
-| β against temperature | the thirteen stored values as markers, plus the fit of ln β against 1/T that off-grid temperatures are read from. Log scale: β spans many orders of magnitude between 20 K and 420 K. The caption names which fit drew the line. |
-| mass-law exponent λ | the triple-oxygen exponent. Stored for **oxygen only** — every other atom is "not applicable" (NaN in schema 2.2, 0 before it) rather than "λ = 0" — and only at the stored temperatures. Drawn as markers with no line, because λ is not fitted between them. |
-| clumping Δ | Δᵢⱼ = 1000 ln(βᵢⱼ / βᵢβⱼ) in per mil for every pair of atoms: how far the doubly substituted isotopologue's β exceeds the product of the two singly substituted ones. Shown as a matrix on a diverging scale centred on zero, beside a table of the strongest pairs. The diagonal is not a pair and is left off the scale. Click a cell or a row to highlight that pair. |
+| RPFR against temperature | the stored values as markers (72 in schema 2.6), plus the fit of ln RPFR against 1/T that off-grid temperatures are read from. Log scale: RPFR spans many orders of magnitude between 10 K and 1000 K. The caption names which fit drew the line. |
+| mass-law exponent ¹⁷/¹⁸κ | the triple-oxygen exponent of one compound, ¹⁷/¹⁸κ = ln RPFR(¹⁷O) / ln RPFR(¹⁸O), as in the papers (which keep λ for the two-compound law). Stored for **oxygen only** — every other atom is "not applicable" (NaN in schema 2.2, 0 before it) rather than "¹⁷/¹⁸κ = 0" — and only at the stored temperatures. Drawn as markers with no line, because ¹⁷/¹⁸κ is not fitted between them. |
+| clumping Δ | Δᵢⱼ = 1000 ln(RPFRᵢⱼ / RPFRᵢ RPFRⱼ) in per mil for every pair of atoms: how far the doubly substituted isotopologue's RPFR exceeds the product of the two singly substituted ones. Shown as a matrix on a diverging scale centred on zero, beside a table of the strongest pairs. The diagonal is not a pair and is left off the scale. Click a cell or a row to highlight that pair. |
 
-**Clumping and λ exist only at the stored temperatures.** Unlike β they are
+**Clumping and ¹⁷/¹⁸κ exist only at the stored temperatures.** Unlike RPFR they are
 not fitted between them, so a temperature that is not stored makes them
 unavailable rather than approximate — the panel says so and offers the nearest
 stored temperatures as buttons.
@@ -101,7 +101,7 @@ rather than flagging every older molecule.
 
 ## Temperature is never rounded silently
 
-A stored temperature is read directly. Anything else is **fitted** in ln β
+A stored temperature is read directly. Anything else is **fitted** in ln RPFR
 against 1/T, by default with a local quadratic through the four nearest stored
 points. The line under the controls says which case you are in, and names the
 fit. Typing `298` is a different temperature from `298.15 K`.
@@ -113,11 +113,11 @@ next to the temperature thins it:
 
 | Grid | Stored temperatures listed (v2.6) | Spacing |
 |---|---|---|
-| fine | all 72 | as stored: 10 K to 500 K, then 25 K |
+| fine | all 72 | as stored: every 10 K to 500 K, then every 25 K to 1000 K, plus 273.15 and 298.15 K |
 | medium | 29 | consecutive ones at least ~10 % apart |
 | coarse | 16 | at least ~28 % apart: 10, 20, 30, 40, 60, 80, 110, 150, 200, 273.15, 298.15, 390, 525, 675, 875, 1000 K |
 
-Spacing is by ratio, so the low end, where β changes fastest, keeps its points;
+Spacing is by ratio, so the low end, where RPFR changes fastest, keeps its points;
 273.15 K, 298.15 K and both ends are always listed. The grid only thins the
 list: every value listed is still a stored temperature, read directly, and the
 temperature on screen stays listed when you switch to a coarser grid. The same
@@ -125,41 +125,42 @@ levels exist for training models ([models.md](models.md#temperature-grids)).
 
 ### Choosing the fit
 
-An off-grid temperature is fitted in ln β against 1/T. The picker sits next to
+An off-grid temperature is fitted in ln RPFR against 1/T. The picker sits next to
 the temperature and appears only when it has something to do. Measured on
 schema 2.2 sites by hiding each stored point and predicting it, in per mil of
-1000 ln β:
+1000 ln RPFR:
 
 | | typical error | worst 5% | below 60 K |
 |---|---|---|---|
 | `local2`, local quadratic (default) | 0.3 ‰ | 9 ‰ | physical |
 | `pchip`, monotone spline | 0.1 ‰ | 1.7 ‰ | physical |
-| `poly5` | 1.0 ‰ | 171 ‰ | overshoots — β rises with temperature |
+| `poly5` | 1.0 ‰ | 171 ‰ | overshoots — RPFR rises with temperature |
 | `poly4` | 3.6 ‰ | 75 ‰ | physical |
 | `poly3` | 5.7 ‰ | 49 ‰ | physical |
 | `poly2` | 7.7 ‰ | 52 ‰ | physical |
 
 The default is a second-degree polynomial in 1/T fitted to the four stored
 points around the temperature — two below, two above, shifted inward at the
-ends of the grid. A quadratic in 1/T carries the 1/T² term that dominates ln β
+ends of the grid. A quadratic in 1/T carries the 1/T² term that dominates ln RPFR
 as temperature rises, and a local window follows curvature one quadratic
 across the whole grid cannot: `poly2` is about thirty times worse.
 
 Two below and two above, rather than the four nearest by distance: nearest
-changes the window partway through four of the intervals (206.6, 239.1, 326.6
+changes the window partway through four of the schema 2.2 intervals (206.6, 239.1, 326.6
 and 359.1 K) and the curve takes a visible step there. Bracketing changes the
 window only at stored temperatures, which are read rather than fitted, so the
 curve never steps — at no measurable cost in accuracy.
 
 Degree 5 was the default until 0.5.0. It overshoots below 60 K in every site
-measured. None of the methods is *accurate* between 20 K and 60 K, where
-nothing is stored; below 60 K, prefer the stored points.
+measured. On the schema 2.2 grid none of the methods is *accurate* between
+20 K and 60 K, where nothing is stored; there, prefer the stored points.
+Schema 2.6 stores every 10 K from 10 K up, so that gap is gone.
 
-The setting applies to everything that reports β at one temperature — the
-curve, the atom colours, and the CSV, which records it in a `beta_method`
-column. From Python it is the `method=` argument on `interpolate_beta`,
-`beta_curve`, `beta_at_temperature` and `SiteRecord.beta_at`, and
-`AnalysisRequest.beta_method` for a whole analysis.
+The setting applies to everything that reports RPFR at one temperature — the
+curve, the atom colours, and the CSV, which records it in an `rpfr_method`
+column. From Python it is the `method=` argument on `interpolate_rpfr`,
+`rpfr_curve`, `rpfr_at_temperature` and `SiteRecord.rpfr_at`, and
+`AnalysisRequest.rpfr_method` for a whole analysis.
 
 ### Downloading several temperatures at once
 
@@ -169,7 +170,7 @@ get the one temperature on screen, which is what the export always did.
 
 One row per site **per temperature**, with a site's temperatures contiguous, so
 a calibration fit reads straight off the file. Each row carries its own
-`temperature_K`, `on_grid` and `beta_method`, so a file mixing stored and
+`temperature_K`, `on_grid` and `rpfr_method`, so a file mixing stored and
 fitted temperatures says which each row was. The count above the button
 already accounts for the multiplication, and a multi-temperature file is named
 `..._3T.csv` rather than for any one of them.
@@ -225,16 +226,17 @@ than "none here".
 
 Takes the molecule on screen, or the current search results, and writes a CSV
 at the temperature and quantity already chosen on Explore. One row is one atom
-site: dataset, molecule key, SMILES, formula, atom index, element, β, the
-displayed quantity, and the reference β when α or 1000 ln α is selected.
+site: dataset, molecule key, SMILES, formula, atom index, element, RPFR (column
+`rpfr`), the displayed quantity, and the reference RPFR (`reference_rpfr`) when
+α or 1000 ln α is selected.
 
 Explore lists the first 200 matches; a results download includes every match,
 and the page gives the true count before you click. Several temperatures can be
-exported at once (`250, 273.15, 298.15`, or `coarse`); a `beta_method` column
+exported at once (`250, 273.15, 298.15`, or `coarse`); an `rpfr_method` column
 says which rows were fitted.
 
-Under a model, `beta_source` reads `model:<name>`, and two more columns are
-filled: `beta_sigma_permil`, the σ of the predicted `1000 ln β` in ‰ at that
+Under a model, `rpfr_source` reads `model:<name>`, and two more columns are
+filled: `rpfr_sigma_permil`, the σ of the predicted `1000 ln RPFR` in ‰ at that
 row's temperature, and `match_radius`, the R0–R5 it was looked up by. Both
 are empty for dataset values.
 
@@ -243,14 +245,14 @@ rows; a full site table at one temperature is millions of rows.
 
 ## Model predictions instead of dataset values
 
-Once models have been trained into `<data dir>/models`, a **β from** menu
+Once models have been trained into `<data dir>/models`, an **RPFR from** menu
 appears in the header. Choosing a model reloads every open molecule with that
-model's predicted β, and a note above the picture states the model's test σ.
+model's predicted RPFR, and a note above the picture states the model's test σ.
 A badge shows whether the open molecule is in the models' training, validation
 or test set. Clumping and mass-law are not predicted.
 
 The site table gains two columns under a model: **±σ ‰**, the uncertainty of
-that site's predicted `1000 ln β` at the temperature on screen, and **R**, its
+that site's predicted `1000 ln RPFR` at the temperature on screen, and **R**, its
 match radius — how much of the site's environment the training set contained,
 from R5 (its whole five-bond neighbourhood) down to R0 (not even its nearest
 neighbours). σ is the model's validation error for sites of that element and
@@ -345,7 +347,7 @@ M1 Pro:
 | Open a molecule (first time / again) | 10 ms / 4 ms |
 | Search: ID, formula / functional group / SMILES, substructure | < 1 ms / 15 ms / 0.2–0.4 s |
 | Colour-scale statistics, first open | 6 s, then cached |
-| Switch β to bond additivity / cluster mean / MPNN | 0.05 s / 2 s / 2 s (cluster mean holds ~650 MB) |
+| Switch RPFR to bond additivity / cluster mean / MPNN | 0.05 s / 2 s / 2 s (cluster mean holds ~650 MB) |
 | Open a molecule under the MPNN | 0.2 s (72 networks, one per temperature) |
 
 Listing the molecules of a full file takes 6–8 s on external storage, most

@@ -320,10 +320,10 @@ def test_the_derived_panel_draws_its_three_charts(ui: Ui) -> None:
     charts = ui.page.locator("#panel-derived svg.chart")
     assert charts.count() >= 1
 
-    beta = charts.first
-    series = beta.locator("polyline.line").count()
+    rpfr = charts.first
+    series = rpfr.locator("polyline.line").count()
     assert series >= 1
-    assert beta.locator("circle.marker").count() >= 1
+    assert rpfr.locator("circle.marker").count() >= 1
 
     # A legend for two or more series, none for one: three of the light-mode
     # series steps sit below 3:1 contrast, so identity must never be colour
@@ -386,9 +386,9 @@ def test_the_off_grid_fit_can_be_changed_and_the_chart_says_which(ui: Ui) -> Non
     ui.open_panel("derived")
 
     # On the grid there is nothing to fit, so the picker is not there at all.
-    assert not ui.visible("beta-method-field")
+    assert not ui.visible("rpfr-method-field")
     ui.set_temperature("25")
-    assert ui.visible("beta-method-field"), "asking for an unstored temperature hid the fit"
+    assert ui.visible("rpfr-method-field"), "asking for an unstored temperature hid the fit"
 
     def caption() -> str:
         return ui.page.locator("#panel-derived .derived-section p.muted").first.text_content() or ""
@@ -402,14 +402,14 @@ def test_the_off_grid_fit_can_be_changed_and_the_chart_says_which(ui: Ui) -> Non
     assert "local quadratic" in caption().lower()
     drawn_by_default = curve()
 
-    ui.set_control("beta_method", "poly5")
-    assert ui.client_state()["settings"]["beta_method"] == "poly5"
+    ui.set_control("rpfr_method", "poly5")
+    assert ui.client_state()["settings"]["rpfr_method"] == "poly5"
     assert "polynomial, degree 5" in caption().lower()
     assert curve() != drawn_by_default, "the chart still shows the previous fit"
 
     # Back on the grid, nothing is fitted and the control goes away again.
     ui.set_temperature("298.15")
-    assert not ui.visible("beta-method-field")
+    assert not ui.visible("rpfr-method-field")
 
     ui.assert_clean()
 
@@ -477,8 +477,8 @@ def test_clumping_is_labelled_in_per_mil(ui: Ui) -> None:
 
 
 def test_the_guide_explains_the_derived_quantities(ui: Ui) -> None:
-    """Including the two caveats a reader cannot infer from the charts: that λ
-    is an oxygen-only quantity, and that interpolated β misbehaves near 20 K."""
+    """Including the two caveats a reader cannot infer from the charts: that ¹⁷/¹⁸κ
+    is an oxygen-only quantity, and that interpolated RPFR misbehaves near 20 K."""
     ui.open()
     ui.page.click("#views button[data-view='guide']")
     ui.idle()

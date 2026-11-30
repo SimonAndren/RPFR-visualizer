@@ -1,4 +1,4 @@
-"""Switching the explorer's β between the dataset and a trained model."""
+"""Switching the explorer's RPFR between the dataset and a trained model."""
 
 from __future__ import annotations
 
@@ -31,21 +31,21 @@ def controller(synthetic_h5_path: Path, models_dir: Path) -> ExplorerController:
     )
 
 
-def _betas(controller: ExplorerController) -> np.ndarray:
+def _rpfrs(controller: ExplorerController) -> np.ndarray:
     assert controller.state.mol_a is not None
-    return np.array([s.beta for s in controller.state.mol_a.molecule.sites])
+    return np.array([s.rpfr for s in controller.state.mol_a.molecule.sites])
 
 
 def test_dataset_is_the_default_and_models_are_listed(controller: ExplorerController) -> None:
-    assert controller.state.beta_source == "dataset"
-    assert controller.available_beta_sources() == ("dataset", "cluster_mean")
+    assert controller.state.rpfr_source == "dataset"
+    assert controller.available_rpfr_sources() == ("dataset", "cluster_mean")
 
 
 def test_no_models_directory_means_dataset_only(synthetic_h5_path: Path, tmp_path: Path) -> None:
     controller = ExplorerController(
         HDF5Provider(synthetic_h5_path), max_stats_molecules=2, models_dir=tmp_path / "none"
     )
-    assert controller.available_beta_sources() == ("dataset",)
+    assert controller.available_rpfr_sources() == ("dataset",)
 
 
 def test_switching_reloads_what_is_loaded(controller: ExplorerController, models_dir) -> None:
@@ -56,17 +56,17 @@ def test_switching_reloads_what_is_loaded(controller: ExplorerController, models
     controller.load(key)
     controller.load(key, slot="b")
     controller.load_pool([key])
-    dataset_beta = _betas(controller)
+    dataset_rpfr = _rpfrs(controller)
 
-    controller.use_beta_source("cluster_mean")
+    controller.use_rpfr_source("cluster_mean")
     for loaded in (controller.state.mol_a, controller.state.mol_b, *controller.match_pool):
         assert loaded is not None
         assert loaded.molecule.source == "model:cluster_mean"
         assert loaded.arrays.clumping is None
-    assert not np.allclose(_betas(controller), dataset_beta)
+    assert not np.allclose(_rpfrs(controller), dataset_rpfr)
 
-    controller.use_beta_source("dataset")
-    np.testing.assert_allclose(_betas(controller), dataset_beta)
+    controller.use_rpfr_source("dataset")
+    np.testing.assert_allclose(_rpfrs(controller), dataset_rpfr)
     assert controller.state.mol_a.arrays.clumping is not None
 
 
@@ -75,15 +75,15 @@ def test_model_source_is_announced_and_derived_panels_say_why(
 ) -> None:
     controller.load(controller.provider.list_keys()[0])
     assert not any("predicted" in w for w in controller.warnings())
-    controller.use_beta_source("cluster_mean")
+    controller.use_rpfr_source("cluster_mean")
     assert any("predicted by the Cluster mean model" in w for w in controller.warnings())
-    assert "Models predict β only" in controller._missing_array_note("clumping")
+    assert "Models predict RPFR only" in controller._missing_array_note("clumping")
 
 
 def test_unknown_source_is_refused(controller: ExplorerController) -> None:
     with pytest.raises(KeyError, match="Available"):
-        controller.use_beta_source("mpnn")
-    assert controller.state.beta_source == "dataset"
+        controller.use_rpfr_source("mpnn")
+    assert controller.state.rpfr_source == "dataset"
 
 
 def test_split_membership_is_reported(controller: ExplorerController, models_dir: Path) -> None:
@@ -91,7 +91,7 @@ def test_split_membership_is_reported(controller: ExplorerController, models_dir
 
     split = DatasetSplit.load(models_dir / "split.json")
     assert controller.split_of(split.test[0]) == "test"
-    controller.use_beta_source("cluster_mean")
+    controller.use_rpfr_source("cluster_mean")
     assert controller.split_of(split.train[0]) == "train"
     assert controller.split_of(next(iter(split.excluded))) is None
 
@@ -114,10 +114,10 @@ def test_gui_route_switches_source(synthetic_h5_path: Path, tmp_path: Path, mode
         return response.status, json.loads(response.body)
 
     _status, state = call("GET", "/api/state")
-    assert [o["value"] for o in state["beta_sources"]] == ["dataset", "cluster_mean"]
+    assert [o["value"] for o in state["rpfr_sources"]] == ["dataset", "cluster_mean"]
     status, state = call("POST", "/api/source", {"name": "cluster_mean"})
-    assert (status, state["beta_source"]) == (200, "cluster_mean")
-    status, _payload = call("POST", "/api/state", {"beta_source": "dataset"})
+    assert (status, state["rpfr_source"]) == (200, "cluster_mean")
+    status, _payload = call("POST", "/api/state", {"rpfr_source": "dataset"})
     assert status >= 400
 
 
@@ -135,13 +135,13 @@ def test_a_model_puts_sigma_in_the_table_csv_and_note(
     table = render_fragment(controller)["panes"][0]["table"]
     assert "±σ" not in table
     rows = download_rows(controller, "molecule")
-    assert rows and all(r["beta_sigma_permil"] == r["match_radius"] == "" for r in rows)
+    assert rows and all(r["rpfr_sigma_permil"] == r["match_radius"] == "" for r in rows)
 
-    controller.use_beta_source("cluster_mean")
+    controller.use_rpfr_source("cluster_mean")
     table = render_fragment(controller)["panes"][0]["table"]
     assert "±σ ‰" in table
     rows = download_rows(controller, "molecule")
-    assert rows and all(float(r["beta_sigma_permil"]) >= 0 for r in rows)
+    assert rows and all(float(r["rpfr_sigma_permil"]) >= 0 for r in rows)
     assert {r["match_radius"] for r in rows} <= {"0", "1", "2", "3", "4", "5"}
-    assert "Test σ" in controller.beta_source_note()
-    assert "match radius" in controller.beta_source_note()
+    assert "Test σ" in controller.rpfr_source_note()
+    assert "match radius" in controller.rpfr_source_note()

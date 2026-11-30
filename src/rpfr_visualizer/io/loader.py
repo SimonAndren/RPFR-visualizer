@@ -269,7 +269,7 @@ def _load_molecule_group(
         local_smiles = _decode_str_array(
             fp_row if isinstance(fp_row, np.ndarray) else np.array([fp_row])
         )
-        beta = tuple(float(v) for v in rpfr_single[idx])
+        rpfr = tuple(float(v) for v in rpfr_single[idx])
         coord = tuple(float(v) for v in coordinates[idx])
 
         sites.append(
@@ -277,7 +277,7 @@ def _load_molecule_group(
                 molecule_id=mol_id,
                 atom_index=idx,
                 element=element,
-                beta=beta,
+                rpfr=rpfr,
                 temperatures=temperatures,
                 local_smiles=local_smiles,
                 source=source,

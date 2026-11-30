@@ -1,4 +1,4 @@
-"""Empirical models of per-site ``1000 ln β``, trained on the dataset itself.
+"""Empirical models of per-site ``1000 ln RPFR``, trained on the dataset itself.
 
 Each model is fitted on a fixed training split, tuned on a validation split,
 and scored once on a held-out test split (:mod:`.split`), so the models can be

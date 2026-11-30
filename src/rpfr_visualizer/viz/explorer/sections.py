@@ -241,7 +241,7 @@ def quantity_section(controller: ExplorerController) -> Section:
         # Site-level quantities only: clumping and mass-law are pair/array
         # quantities that this per-site view cannot draw.
         options=[
-            ("beta (stored)", AnalysisKind.BETA),
+            ("RPFR (stored)", AnalysisKind.RPFR),
             ("alpha", AnalysisKind.ALPHA),
             ("epsilon", AnalysisKind.EPSILON),
             ("ln alpha", AnalysisKind.LN_ALPHA),
@@ -299,7 +299,7 @@ def quantity_section(controller: ExplorerController) -> Section:
         def on_kind(change):
             ctrl.state.kind = change["new"]
             # Reference only means something for derived quantities.
-            reference.disabled = change["new"] == AnalysisKind.BETA
+            reference.disabled = change["new"] == AnalysisKind.RPFR
             refresh()
 
         def on_reference(change):
@@ -324,7 +324,7 @@ def quantity_section(controller: ExplorerController) -> Section:
         reference.observe(on_reference, names="value")
         temperature.observe(on_temperature, names="value")
         custom_t.observe(on_custom, names="value")
-        reference.disabled = ctrl.state.kind == AnalysisKind.BETA
+        reference.disabled = ctrl.state.kind == AnalysisKind.RPFR
         update_note()
 
     return box, bind

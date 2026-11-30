@@ -23,8 +23,8 @@
     <span class="muted" id="dataset-count"></span>
   </label>
   <label class="chip" id="source-chip" hidden>
-    <span class="muted">β from</span>
-    <select id="beta-source"></select>
+    <span class="muted">RPFR from</span>
+    <select id="rpfr-source"></select>
     <span class="badge" id="split-badge" hidden></span>
   </label>
 </header>
@@ -116,9 +116,9 @@
       </label>
       <!-- Absent on a stored temperature, not disabled: nothing is fitted
            there, so the control would be asking a question with no answer. -->
-      <label class="field" id="beta-method-field" hidden>
+      <label class="field" id="rpfr-method-field" hidden>
         <span>fitted by</span>
-        <select id="beta_method"></select>
+        <select id="rpfr_method"></select>
       </label>
       <details class="more">
         <summary>More</summary>
@@ -233,16 +233,16 @@
 
     <h3>The data</h3>
     <p>
-      Every atom has a <b>β</b>, its reduced partition function ratio (RPFR), at
-      <span id="guide-grid">every stored temperature</span>. A larger β means the site favours the
+      Every atom has a <b>reduced partition function ratio (RPFR)</b> at
+      <span id="guide-grid">every stored temperature</span>. A larger RPFR means the site favours the
       heavy isotope (²H, ¹³C, ¹⁵N, ¹⁸O). Values come from DFT harmonic
       frequencies, with translations and rotations removed by Eckart projection.
     </p>
 
     <h3>Quantities</h3>
     <table class="plain">
-      <tr><td><code>β</code></td><td>the stored value</td></tr>
-      <tr><td><code>α</code></td><td>β relative to a reference site</td></tr>
+      <tr><td><code>RPFR</code></td><td>the stored value</td></tr>
+      <tr><td><code>α</code></td><td>RPFR relative to a reference site</td></tr>
       <tr><td><code>1000 ln α</code></td><td>α in per mil</td></tr>
     </table>
     <p class="muted small">
@@ -252,7 +252,7 @@
 
     <h3>Temperatures</h3>
     <p>
-      Stored temperatures are read directly. Others are fitted from ln β against
+      Stored temperatures are read directly. Others are fitted from ln RPFR against
       1/T, by default with a local quadratic through the four nearest stored
       points. Nothing is stored between 20 K and 60 K, so fits there are unreliable.
     </p>
@@ -270,12 +270,12 @@
 
     <h3>Derived</h3>
     <ul>
-      <li><b>β against temperature:</b> stored points and the fit between them.</li>
-      <li><b>Mass-law exponent λ:</b> ¹⁷O against ¹⁸O, for oxygen only.</li>
+      <li><b>RPFR against temperature:</b> stored points and the fit between them.</li>
+      <li><b>Mass-law exponent <sup>17/18</sup>κ:</b> ln RPFR(¹⁷O) / ln RPFR(¹⁸O), for oxygen only.</li>
       <li>
-        <b>Clumping Δ:</b> the excess of a doubly substituted isotopologue's β
+        <b>Clumping Δ:</b> the excess of a doubly substituted isotopologue's RPFR
         over the product of the two singly substituted ones, in per mil:
-        Δ<sub>ij</sub> = 1000 ln(β<sub>ij</sub> / β<sub>i</sub>β<sub>j</sub>).
+        Δ<sub>ij</sub> = 1000 ln(RPFR<sub>ij</sub> / RPFR<sub>i</sub> RPFR<sub>j</sub>).
       </li>
     </ul>
     <p class="muted small">Mass law and clumping exist only at stored temperatures.</p>

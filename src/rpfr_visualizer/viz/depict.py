@@ -389,15 +389,15 @@ def format_site_value_table(
     *,
     element_filter: str | None = None,
     show_hydrogens: bool = True,
-    quantity_kind: str = "beta",
+    quantity_kind: str = "rpfr",
     digits: int = 6,
     highlight_atom_index: int | None = None,
     temperature: float | None = None,
 ) -> str:
     """Return a plain-text table of per-site enrichment values.
 
-    When the sites carry a model's σ (``beta_sigma``) and *temperature* is
-    given, two columns are added: σ of the predicted ``1000 ln β`` in ‰, and
+    When the sites carry a model's σ (``rpfr_sigma``) and *temperature* is
+    given, two columns are added: σ of the predicted ``1000 ln RPFR`` in ‰, and
     the match radius it was looked up by.
     """
     vals = np.asarray(
@@ -405,14 +405,14 @@ def format_site_value_table(
         dtype=np.float64,
     )
     # The column is headed with the quantity's symbol, and the environment
-    # column is "neighbourhood", as the ranked list calls it. Headed "beta" and
+    # column is "neighbourhood", as the ranked list calls it. Headed by the kind name and
     # "R1", the same column had two names on one page, and a 1000 ln α table
     # was headed "epsilon" after the colour scale it borrows.
     from rpfr_visualizer.viz.colors import quantity_symbol
 
     kind = quantity_symbol(quantity_kind)
     with_sigma = temperature is not None and any(
-        getattr(site, "beta_sigma", None) for site in molecule.sites
+        getattr(site, "rpfr_sigma", None) for site in molecule.sites
     )
     sigma_head = f"  {'±σ ‰':>8s}  R " if with_sigma else ""
     lines = [f"site  element  {kind:>12s}{sigma_head}   neighbourhood"]
@@ -433,7 +433,7 @@ def format_site_value_table(
         )
         sigma_txt = ""
         if with_sigma:
-            sigma = site.sigma_at(float(temperature)) if site.beta_sigma else None  # type: ignore[arg-type]
+            sigma = site.sigma_at(float(temperature)) if site.rpfr_sigma else None  # type: ignore[arg-type]
             radius = getattr(site, "match_radius", None)
             s_txt = f"{sigma:.3g}" if sigma is not None else "–"
             r_txt = str(radius) if radius is not None and radius >= 0 else "–"

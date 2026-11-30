@@ -1,4 +1,4 @@
-"""Clumping, mass law, and beta as a function of temperature.
+"""Clumping, mass law, and RPFR as a function of temperature.
 
 ``compute_mass_law`` had no test at all, and ``compute_clumping`` was covered
 only on its happy path -- both are now reachable from the UI, so their error
@@ -19,9 +19,9 @@ from rpfr_visualizer.analysis.temperature import (
     INTERPOLATION_METHODS,
     T_MAX_K,
     T_MIN_K,
-    beta_curve,
-    interpolate_beta,
+    interpolate_rpfr,
     parse_method,
+    rpfr_curve,
 )
 from rpfr_visualizer.io.providers import MoleculeArrays
 from rpfr_visualizer.io.schema import TEMPERATURES_K, MoleculeRecord, SiteRecord
@@ -36,7 +36,7 @@ def _molecule(elements: tuple[str, ...] = ("C", "O", "H")) -> MoleculeRecord:
             molecule_id=1,
             atom_index=i,
             element=el,
-            beta=tuple(float(np.exp(90.0 / t)) for t in TEMPERATURES_K),
+            rpfr=tuple(float(np.exp(90.0 / t)) for t in TEMPERATURES_K),
             temperatures=tuple(float(t) for t in TEMPERATURES_K),
         )
         for i, el in enumerate(elements)
@@ -54,53 +54,53 @@ def _arrays(n: int, *, clumping: bool = True, mass_law: bool = True) -> Molecule
     return MoleculeArrays(clumping=c, mass_law=m)
 
 
-# --- beta_curve -------------------------------------------------------------
+# --- rpfr_curve -------------------------------------------------------------
 
 
-def test_beta_curve_reproduces_the_stored_points() -> None:
+def test_rpfr_curve_reproduces_the_stored_points() -> None:
     """The drawn line and the value a caller reads must be the same model."""
     temps = np.array(TEMPERATURES_K, dtype=float)
-    betas = np.exp(120.0 / temps)
+    rpfrs = np.exp(120.0 / temps)
 
-    grid, curve = beta_curve(temps, betas, num=400)
+    grid, curve = rpfr_curve(temps, rpfrs, num=400)
 
-    for t, stored in zip(temps, betas, strict=True):
+    for t, stored in zip(temps, rpfrs, strict=True):
         drawn = float(np.interp(t, grid, curve))
         assert drawn == pytest.approx(stored, rel=1e-3)
 
 
-def test_beta_curve_is_ascending_in_temperature() -> None:
+def test_rpfr_curve_is_ascending_in_temperature() -> None:
     """The stored grid is not sorted -- it ends 273.15, 298.15 -- so a curve
     built from it positionally would zig-zag."""
     temps = np.array(TEMPERATURES_K, dtype=float)
     assert not np.all(np.diff(temps) > 0), "fixture no longer exercises the unsorted case"
 
-    grid, _curve = beta_curve(temps, np.exp(100.0 / temps))
+    grid, _curve = rpfr_curve(temps, np.exp(100.0 / temps))
 
     assert np.all(np.diff(grid) > 0)
 
 
-def test_beta_curve_spans_the_stored_range_by_default() -> None:
+def test_rpfr_curve_spans_the_stored_range_by_default() -> None:
     temps = np.array(TEMPERATURES_K, dtype=float)
-    grid, _ = beta_curve(temps, np.exp(100.0 / temps))
+    grid, _ = rpfr_curve(temps, np.exp(100.0 / temps))
     assert grid[0] == pytest.approx(T_MIN_K)
     assert grid[-1] == pytest.approx(T_MAX_K)
 
 
-def test_beta_curve_agrees_with_interpolate_beta_off_grid() -> None:
+def test_rpfr_curve_agrees_with_interpolate_rpfr_off_grid() -> None:
     temps = np.array(TEMPERATURES_K, dtype=float)
-    betas = np.exp(120.0 / temps)
-    grid, curve = beta_curve(temps, betas, num=600)
+    rpfrs = np.exp(120.0 / temps)
+    grid, curve = rpfr_curve(temps, rpfrs, num=600)
 
     drawn = float(np.interp(305.0, grid, curve))
-    read = interpolate_beta(temps, betas, 305.0, warn=False).value
+    read = interpolate_rpfr(temps, rpfrs, 305.0, warn=False).value
 
     assert drawn == pytest.approx(read, rel=1e-3)
 
 
-def test_beta_curve_rejects_mismatched_inputs() -> None:
+def test_rpfr_curve_rejects_mismatched_inputs() -> None:
     with pytest.raises(ValueError, match="same length"):
-        beta_curve([100.0, 200.0], [1.0])
+        rpfr_curve([100.0, 200.0], [1.0])
 
 
 # --- mass law ---------------------------------------------------------------
@@ -131,7 +131,7 @@ def test_mass_law_with_the_wrong_shape_is_an_error() -> None:
 
 
 def test_mass_law_off_grid_is_an_error_naming_the_grid() -> None:
-    """There is no interpolation model for lambda, unlike beta. The UI has to
+    """There is no interpolation model for ¹⁷/¹⁸κ, unlike RPFR. The UI has to
     be able to tell the user which temperatures do work."""
     mol = _molecule()
     with pytest.raises(ValueError, match="not on the grid"):
@@ -222,8 +222,8 @@ def test_dispatch_carries_the_aggregation_through() -> None:
 
 
 #: A real stored series: carbon 0 of molecule 100506, ascending in temperature.
-#: Synthetic betas of the form exp(a/T) are exactly linear in 1/T and the fit
-#: reproduces them perfectly, which hides the behaviour this pins. Real ln β
+#: Synthetic RPFRs of the form exp(a/T) are exactly linear in 1/T and the fit
+#: reproduces them perfectly, which hides the behaviour this pins. Real ln RPFR
 #: saturates towards low temperature, and that curvature is what the polynomial
 #: cannot follow across the grid's largest gap.
 REAL_BETA = (
@@ -244,12 +244,12 @@ REAL_BETA = (
 REAL_TEMPS = tuple(sorted(float(t) for t in TEMPERATURES_K))
 
 
-def test_the_beta_fit_overshoots_just_above_the_lowest_grid_point() -> None:
+def test_the_rpfr_fit_overshoots_just_above_the_lowest_grid_point() -> None:
     """A known, bounded defect, pinned so it cannot quietly get worse.
 
     The grid is even in temperature but the fit runs in 1/T, where the 20 K
     point sits ~60x further from its neighbour than the rest of the grid is
-    spaced. The degree-5 polynomial overshoots into that gap and returns a β
+    spaced. The degree-5 polynomial overshoots into that gap and returns an RPFR
     that rises with temperature for a few kelvin -- unphysical, and visible as
     a kink at the left edge of the curve.
 
@@ -257,9 +257,9 @@ def test_the_beta_fit_overshoots_just_above_the_lowest_grid_point() -> None:
     further up the range, the model needs replacing rather than documenting.
     """
     temps = np.array(REAL_TEMPS, dtype=float)
-    betas = np.array(REAL_BETA, dtype=float)
+    rpfrs = np.array(REAL_BETA, dtype=float)
 
-    grid, curve = beta_curve(temps, betas, num=800, method="poly5")
+    grid, curve = rpfr_curve(temps, rpfrs, num=800, method="poly5")
     rising = np.where(np.diff(curve) > 0)[0]
 
     assert rising.size, "the documented overshoot is gone -- update the docs with it"
@@ -269,10 +269,10 @@ def test_the_beta_fit_overshoots_just_above_the_lowest_grid_point() -> None:
 def test_stored_grid_points_are_never_fitted() -> None:
     """Whatever the fit does between them, a grid temperature is read."""
     temps = np.array(REAL_TEMPS, dtype=float)
-    betas = np.array(REAL_BETA, dtype=float)
+    rpfrs = np.array(REAL_BETA, dtype=float)
 
-    for t, stored in zip(temps, betas, strict=True):
-        got = interpolate_beta(temps, betas, float(t), warn=False)
+    for t, stored in zip(temps, rpfrs, strict=True):
+        got = interpolate_rpfr(temps, rpfrs, float(t), warn=False)
         assert got.interpolated is False
         assert got.value == pytest.approx(stored)
 
@@ -290,17 +290,17 @@ POLY_NAMES = [name for name in METHOD_NAMES if name.startswith("poly")]
 
 
 def _fitted_at(temperature: float, method: str | None = None) -> float:
-    """The *fitted* beta at a stored temperature.
+    """The *fitted* RPFR at a stored temperature.
 
-    ``interpolate_beta`` short-circuits to the stored value on the grid, which
-    is exactly what hides the fit's behaviour there. ``beta_curve`` never does
+    ``interpolate_rpfr`` short-circuits to the stored value on the grid, which
+    is exactly what hides the fit's behaviour there. ``rpfr_curve`` never does
     that lookup, so asking it for a hair-thin range starting at a grid point
     reads what the fit actually says.
     """
     temps = np.array(REAL_TEMPS, dtype=float)
-    betas = np.array(REAL_BETA, dtype=float)
-    _grid, curve = beta_curve(
-        temps, betas, num=2, t_min=temperature, t_max=temperature + 1e-9, method=method
+    rpfrs = np.array(REAL_BETA, dtype=float)
+    _grid, curve = rpfr_curve(
+        temps, rpfrs, num=2, t_min=temperature, t_max=temperature + 1e-9, method=method
     )
     return float(curve[0])
 
@@ -309,10 +309,10 @@ def _fitted_at(temperature: float, method: str | None = None) -> float:
 def test_every_method_returns_the_stored_value_on_the_grid(method: str) -> None:
     """The choice governs what happens between the points, never at them."""
     temps = np.array(REAL_TEMPS, dtype=float)
-    betas = np.array(REAL_BETA, dtype=float)
+    rpfrs = np.array(REAL_BETA, dtype=float)
 
-    for t, stored in zip(temps, betas, strict=True):
-        got = interpolate_beta(temps, betas, float(t), warn=False, method=method)
+    for t, stored in zip(temps, rpfrs, strict=True):
+        got = interpolate_rpfr(temps, rpfrs, float(t), warn=False, method=method)
         assert got.interpolated is False
         assert got.value == pytest.approx(stored)
         assert got.method == method
@@ -339,35 +339,35 @@ def test_a_polynomial_does_not_pass_through_the_stored_points() -> None:
 
 @pytest.mark.parametrize("method", ["local2", "pchip", "poly2", "poly3", "poly4"])
 def test_the_alternatives_do_not_overshoot_below_60_k(method: str) -> None:
-    """Beta falls monotonically with temperature. Only degree 5 forgets.
+    """RPFR falls monotonically with temperature. Only degree 5 forgets.
 
     The companion test above pins degree 5's overshoot as a known defect; this
     pins that every other offered method is free of it, which is what makes
     offering them worthwhile.
     """
     temps = np.array(REAL_TEMPS, dtype=float)
-    betas = np.array(REAL_BETA, dtype=float)
+    rpfrs = np.array(REAL_BETA, dtype=float)
 
-    _grid, curve = beta_curve(temps, betas, num=800, method=method)
+    _grid, curve = rpfr_curve(temps, rpfrs, num=800, method=method)
     assert np.all(np.diff(curve) <= 1e-12), f"{method} turns back on itself"
 
 
 def test_the_default_is_the_method_that_stays_physical() -> None:
     """Degree 5 was the default until 0.5.0 and overshoots below 60 K.
 
-    It returns a beta that rises with temperature there -- unphysical, and in
+    It returns an RPFR that rises with temperature there -- unphysical, and in
     every site measured. The default is now a local quadratic: physical
     everywhere, accurate to about a third of a per mil, and the
     second-degree polynomial the accompanying paper describes.
     """
     temps = np.array(REAL_TEMPS, dtype=float)
-    betas = np.array(REAL_BETA, dtype=float)
+    rpfrs = np.array(REAL_BETA, dtype=float)
 
     assert DEFAULT_METHOD == "local2"
-    _grid, curve = beta_curve(temps, betas, num=800)
+    _grid, curve = rpfr_curve(temps, rpfrs, num=800)
     assert np.all(np.diff(curve) <= 1e-12), "the default fit rises with temperature"
-    assert interpolate_beta(temps, betas, 305.0, warn=False).value == (
-        interpolate_beta(temps, betas, 305.0, warn=False, method="local2").value
+    assert interpolate_rpfr(temps, rpfrs, 305.0, warn=False).value == (
+        interpolate_rpfr(temps, rpfrs, 305.0, warn=False, method="local2").value
     )
 
 
@@ -375,11 +375,11 @@ def test_changing_the_default_left_stored_temperatures_alone() -> None:
     """Only off-grid values moved. A stored temperature is read, never fitted,
     so every published value at one is exactly what it was under degree 5."""
     temps = np.array(REAL_TEMPS, dtype=float)
-    betas = np.array(REAL_BETA, dtype=float)
+    rpfrs = np.array(REAL_BETA, dtype=float)
 
-    for t, stored in zip(temps, betas, strict=True):
-        now = interpolate_beta(temps, betas, float(t), warn=False).value
-        before = interpolate_beta(temps, betas, float(t), warn=False, method="poly5").value
+    for t, stored in zip(temps, rpfrs, strict=True):
+        now = interpolate_rpfr(temps, rpfrs, float(t), warn=False).value
+        before = interpolate_rpfr(temps, rpfrs, float(t), warn=False, method="poly5").value
         assert now == before == pytest.approx(stored)
 
 
@@ -412,10 +412,10 @@ def test_an_unoffered_method_is_refused_by_name(bad: str) -> None:
 def test_a_bad_method_is_refused_even_at_a_stored_temperature() -> None:
     """Otherwise a typo would pass unnoticed until someone typed 305 K."""
     temps = np.array(REAL_TEMPS, dtype=float)
-    betas = np.array(REAL_BETA, dtype=float)
+    rpfrs = np.array(REAL_BETA, dtype=float)
 
     with pytest.raises(ValueError, match="Unknown interpolation method"):
-        interpolate_beta(temps, betas, float(REAL_TEMPS[0]), warn=False, method="poly9")
+        interpolate_rpfr(temps, rpfrs, float(REAL_TEMPS[0]), warn=False, method="poly9")
 
 
 # --- the local quadratic -------------------------------------------------------
@@ -461,17 +461,17 @@ def test_the_local_quadratic_beats_a_global_one() -> None:
     """The reason a local window is worth having: one quadratic across 20 to
     500 K cannot follow the curvature, and misses by several per mil."""
     temps = np.array(REAL_TEMPS, dtype=float)
-    betas = np.array(REAL_BETA, dtype=float)
+    rpfrs = np.array(REAL_BETA, dtype=float)
 
     def worst_leave_one_out(method: str) -> float:
         worst = 0.0
         for j in range(2, len(temps) - 2):
             keep = np.ones(len(temps), bool)
             keep[j] = False
-            got = interpolate_beta(
-                temps[keep], betas[keep], float(temps[j]), warn=False, method=method
+            got = interpolate_rpfr(
+                temps[keep], rpfrs[keep], float(temps[j]), warn=False, method=method
             ).value
-            worst = max(worst, abs(1000 * (np.log(got) - np.log(betas[j]))))
+            worst = max(worst, abs(1000 * (np.log(got) - np.log(rpfrs[j]))))
         return worst
 
     assert worst_leave_one_out("local2") < worst_leave_one_out("poly2")
@@ -480,5 +480,5 @@ def test_the_local_quadratic_beats_a_global_one() -> None:
 def test_the_local_quadratic_copes_with_a_short_grid() -> None:
     """Fewer than four stored points still has to give an answer rather than
     fail inside numpy -- a test fixture or a partial file can have two."""
-    got = interpolate_beta([200.0, 300.0], [1.2, 1.1], 250.0, warn=False, method="local2")
+    got = interpolate_rpfr([200.0, 300.0], [1.2, 1.1], 250.0, warn=False, method="local2")
     assert 1.1 < got.value < 1.2

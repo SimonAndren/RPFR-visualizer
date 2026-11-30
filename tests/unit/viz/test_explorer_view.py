@@ -87,9 +87,9 @@ def test_quantity_change_toggles_the_reference_control(view: ExplorerView) -> No
     kind = find(tree, widgets.Dropdown, "Quantity")
     reference = find(tree, widgets.Dropdown, "Reference")
 
-    kind.value = AnalysisKind.BETA
-    assert view.controller.state.kind == AnalysisKind.BETA
-    # Beta is absolute, so a reference frame would be meaningless.
+    kind.value = AnalysisKind.RPFR
+    assert view.controller.state.kind == AnalysisKind.RPFR
+    # RPFR is absolute, so a reference frame would be meaningless.
     assert reference.disabled
 
     kind.value = AnalysisKind.ALPHA

@@ -1,6 +1,6 @@
 """Per-site training data, flattened into arrays.
 
-Every model here predicts one thing: ``1000 ln β`` for a site, at each stored
+Every model here predicts one thing: ``1000 ln RPFR`` for a site, at each stored
 temperature. :class:`SiteTable` holds that target for many sites alongside the
 graph descriptors the descriptor models read -- the bond paths radiating from
 the site and the R1-R5 local-environment SMILES -- with every string interned
@@ -50,14 +50,14 @@ def hash_strings(items: Sequence[str]) -> np.ndarray:
     return out
 
 
-def to_target(beta: np.ndarray) -> np.ndarray:
-    """``1000 ln β``, the per-mil quantity every model is fitted to.
+def to_target(rpfr: np.ndarray) -> np.ndarray:
+    """``1000 ln RPFR``, the per-mil quantity every model is fitted to.
 
-    Non-positive or non-finite β map to NaN, which the fits skip.
+    Non-positive or non-finite RPFRs map to NaN, which the fits skip.
     """
-    beta = np.asarray(beta, dtype=np.float64)
+    rpfr = np.asarray(rpfr, dtype=np.float64)
     with np.errstate(divide="ignore", invalid="ignore"):
-        out: np.ndarray = 1000.0 * np.log(beta)
+        out: np.ndarray = 1000.0 * np.log(rpfr)
     out[~np.isfinite(out)] = np.nan
     return out
 
@@ -92,7 +92,7 @@ class SiteTable:
         site_molecule: Index into *molecule_keys* for each site.
         site_atom: Atom index of each site within its molecule.
         element: Element symbol of each site.
-        y: ``1000 ln β`` per site and temperature; NaN where undefined.
+        y: ``1000 ln RPFR`` per site and temperature; NaN where undefined.
         has_graph: False for sites whose molecule lacks the descriptors.
         path_ptr: Site *i*'s bond paths are ``path_ids[path_ptr[i]:path_ptr[i+1]]``.
         path_ids: Interned bond paths, repeated when a path occurs twice.
@@ -197,13 +197,13 @@ class SiteTable:
             for key in iterator:
                 group = h5[key]
                 symbols = _decode_str_array(group["atom_symbol"][()])
-                beta = np.asarray(group["rpfr_single"][()], dtype=np.float64)
+                rpfr = np.asarray(group["rpfr_single"][()], dtype=np.float64)
                 if "bond_order" in group and "local_smiles" in group:
                     bonds = [_json_paths(raw) for raw in group["bond_order"][()]]
                     envs = [_decode_str_array(row) for row in group["local_smiles"][()]]
                 else:
                     bonds, envs = None, None
-                builder.add(key, symbols, beta, bonds, envs)
+                builder.add(key, symbols, rpfr, bonds, envs)
         return builder.build(temperatures)
 
     @classmethod
@@ -219,11 +219,11 @@ class SiteTable:
             if sites:
                 temperatures = tuple(sites[0].temperatures)
             symbols = tuple(site.element for site in sites)
-            beta = np.array([site.beta for site in sites], dtype=np.float64).reshape(len(sites), -1)
+            rpfr = np.array([site.rpfr for site in sites], dtype=np.float64).reshape(len(sites), -1)
             bonds = [list(site.bond_order or []) for site in sites]
             envs = [tuple(site.local_smiles) for site in sites]
             graph = any(bonds) and any(env and env[0] for env in envs)
-            builder.add(key, symbols, beta, bonds if graph else None, envs if graph else None)
+            builder.add(key, symbols, rpfr, bonds if graph else None, envs if graph else None)
         return builder.build(temperatures)
 
 
@@ -255,7 +255,7 @@ class _Builder:
         self,
         key: str,
         symbols: Sequence[str],
-        beta: np.ndarray,
+        rpfr: np.ndarray,
         bonds: Sequence[Sequence[str]] | None,
         envs: Sequence[Sequence[str]] | None,
     ) -> None:
@@ -264,7 +264,7 @@ class _Builder:
         n_atoms = len(symbols)
         if n_atoms == 0:
             return
-        self.y.append(to_target(beta.reshape(n_atoms, -1)))
+        self.y.append(to_target(rpfr.reshape(n_atoms, -1)))
         for atom, symbol in enumerate(symbols):
             self.site_molecule.append(mol)
             self.site_atom.append(atom)

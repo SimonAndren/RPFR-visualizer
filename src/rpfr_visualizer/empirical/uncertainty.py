@@ -156,7 +156,7 @@ def uncertainty_table(
     """σ and bias per element and match radius, from validation predictions.
 
     Args:
-        y_true: Reference ``1000 ln β``, ``(n_sites, n_temperatures)``.
+        y_true: Reference ``1000 ln RPFR``, ``(n_sites, n_temperatures)``.
         y_pred: Predictions; sites with any NaN are left out.
         elements: Element per site.
         radii: Match radius per site, or None to give each element one cell.
@@ -193,7 +193,7 @@ def sigma_for(
     radii: Sequence[int] | np.ndarray | None,
     n_temperatures: int,
 ) -> np.ndarray:
-    """σ of ``1000 ln β`` (‰) for each site and temperature; NaN where unknown.
+    """σ of ``1000 ln RPFR`` (‰) for each site and temperature; NaN where unknown.
 
     Uses the site's (element, match radius) cell when it holds at least
     ``min_cell_sites`` validation sites, else the element's overall σ.

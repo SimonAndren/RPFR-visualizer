@@ -62,7 +62,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/):
 
 ```
 feat: add QC summary panel to viz module
-fix: correct beta_at for off-grid temperatures
+fix: correct rpfr_at for off-grid temperatures
 docs: update schema.md with v2.1 attrs
 test: add loader edge case for missing coordinates
 refactor: extract HDF5 decode helpers

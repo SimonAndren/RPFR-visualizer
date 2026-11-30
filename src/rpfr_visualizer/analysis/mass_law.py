@@ -1,4 +1,4 @@
-"""Mass-law exponent analysis from per-site lambda arrays."""
+"""Mass-law exponent ¹⁷/¹⁸κ = ln RPFR(¹⁷O) / ln RPFR(¹⁸O), read from per-site arrays."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ def compute_mass_law(
     *,
     temperature: float,
 ) -> MoleculeAnalysisResult:
-    """Return per-site mass-law exponent lambda at a grid temperature."""
+    """Return per-site mass-law exponent ¹⁷/¹⁸κ at a grid temperature."""
     if arrays.mass_law is None:
         raise ValueError("mass_law array not available for this molecule")
 

@@ -3,7 +3,7 @@
 **The numbers here are invented.** The file is a valid v2.0 HDF5 carrying the
 real temperature grid, and its five molecules are chosen to cover the states the
 interface has to render — a clean molecule, a QC failure, a translation/rotation
-warning, a site-label mismatch — but no β value in it was computed from
+warning, a site-label mismatch — but no RPFR value in it was computed from
 anything. The demo shows that the software works; it says nothing about the
 chemistry. Real values come from the QM9s-RPFR data files, which are a separate
 download.
@@ -145,10 +145,10 @@ def build_demo_dataset(path: Path, *, dataset: str = DEMO_DATASET) -> Path:
         h5.attrs["tr_removal"] = "project"
 
         # Methane-like: 1 C + 3 H
-        beta_methane = np.array([1.0] * n_temps)
-        beta_methane[7] = 1.12  # 300 K index
-        beta_h = np.linspace(5.0, 1.5, n_temps)
-        rpfr_1 = np.vstack([beta_methane, beta_h, beta_h, beta_h])
+        rpfr_methane = np.array([1.0] * n_temps)
+        rpfr_methane[7] = 1.12  # 300 K index
+        rpfr_h = np.linspace(5.0, 1.5, n_temps)
+        rpfr_1 = np.vstack([rpfr_methane, rpfr_h, rpfr_h, rpfr_h])
 
         _write_molecule_group(
             h5,
@@ -160,9 +160,9 @@ def build_demo_dataset(path: Path, *, dataset: str = DEMO_DATASET) -> Path:
         )
 
         # Ethane-like: 2 C + 2 H
-        beta_c = np.full(n_temps, 1.15)
-        beta_c[7] = 1.15
-        rpfr_2 = np.vstack([beta_c, beta_c, beta_h[:n_temps], beta_h[:n_temps]])
+        rpfr_c = np.full(n_temps, 1.15)
+        rpfr_c[7] = 1.15
+        rpfr_2 = np.vstack([rpfr_c, rpfr_c, rpfr_h[:n_temps], rpfr_h[:n_temps]])
 
         _write_molecule_group(
             h5,
@@ -184,13 +184,13 @@ def build_demo_dataset(path: Path, *, dataset: str = DEMO_DATASET) -> Path:
         )
 
         # TR warn band molecule
-        beta_o = np.full(n_temps, 1.08)
+        rpfr_o = np.full(n_temps, 1.08)
         _write_molecule_group(
             h5,
             4,
             smiles="O",
             atom_symbols=["O", "H", "H"],
-            rpfr_values=np.vstack([beta_o, beta_h[:n_temps], beta_h[:n_temps]]),
+            rpfr_values=np.vstack([rpfr_o, rpfr_h[:n_temps], rpfr_h[:n_temps]]),
             qc_pass=True,
             max_tr_rot_abs=23.0,
         )
@@ -201,7 +201,7 @@ def build_demo_dataset(path: Path, *, dataset: str = DEMO_DATASET) -> Path:
             5,
             smiles="CO",
             atom_symbols=["C", "O"],
-            rpfr_values=np.vstack([beta_methane, beta_o]),
+            rpfr_values=np.vstack([rpfr_methane, rpfr_o]),
             qc_pass=True,
             smiles_order_match=False,
         )

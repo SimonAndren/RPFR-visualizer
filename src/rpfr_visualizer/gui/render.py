@@ -156,7 +156,7 @@ def provenance_line(controller: ExplorerController) -> dict[str, str]:
             "level": "error",
             "text": (
                 f"{state.temperature:g} K is outside the stored range ({low:g} to "
-                f"{high:g} K), so β is extrapolated and may be unreliable."
+                f"{high:g} K), so RPFR is extrapolated and may be unreliable."
             ),
         }
     return {"level": "warn", "text": controller.temperature_note()}

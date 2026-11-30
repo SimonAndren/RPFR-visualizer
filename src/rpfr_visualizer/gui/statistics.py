@@ -77,7 +77,7 @@ def _coverage_note(dataset: str, row: dict[str, int]) -> str:
 
 
 def _element_rows(controller: ExplorerController) -> list[dict[str, Any]]:
-    """Per-element β percentiles at the chosen temperature.
+    """Per-element RPFR percentiles at the chosen temperature.
 
     These are exactly the numbers the colour scale normalises against, which is
     why they belong on this page rather than only in a caption.
@@ -92,7 +92,7 @@ def _element_rows(controller: ExplorerController) -> list[dict[str, Any]]:
     for element in ELEMENTS:
         if element not in stats.elements():
             continue
-        percentiles = stats.percentiles(element, temperature, kind="beta")
+        percentiles = stats.percentiles(element, temperature, kind="rpfr")
         if percentiles is None:
             continue
         rows.append(

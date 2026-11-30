@@ -39,7 +39,7 @@ def test_fractionation_alpha_and_epsilon(synthetic_h5_path) -> None:
     assert len(h_sites) == 3
     assert all(s.value is not None for s in h_sites)
     assert h_sites[0].value == pytest.approx(
-        mol.sites[1].beta_at(300.0) / mol.sites[1].beta_at(300.0)
+        mol.sites[1].rpfr_at(300.0) / mol.sites[1].rpfr_at(300.0)
     )
 
 
@@ -47,19 +47,19 @@ def test_cross_element_reference_returns_none(synthetic_h5_path) -> None:
     provider = HDF5Provider(synthetic_h5_path)
     mol = provider.get_molecule(1)
     ref = SelfReference(anchor_atom_index=0)  # C anchor
-    beta = ref.resolve_beta(
+    rpfr = ref.resolve_rpfr(
         target_molecule=mol,
         target_atom_index=1,
         element="H",
         temperature=300.0,
     )
-    assert beta is None
+    assert rpfr is None
 
 
 def test_standard_reference(synthetic_h5_path) -> None:
     provider = HDF5Provider(synthetic_h5_path)
     mol = provider.get_molecule(1)
-    ref = StandardReference(beta_by_element={"C": 1.1, "H": 10.0})
+    ref = StandardReference(rpfr_by_element={"C": 1.1, "H": 10.0})
     result = compute_fractionation(
         mol,
         kind=AnalysisKind.EPSILON,
@@ -68,7 +68,7 @@ def test_standard_reference(synthetic_h5_path) -> None:
         element="C",
     )
     c_site = next(s for s in result.sites if s.element == "C")
-    expected_alpha = alpha(mol.sites[0].beta_at(300.0), 1.1)
+    expected_alpha = alpha(mol.sites[0].rpfr_at(300.0), 1.1)
     assert c_site.value == pytest.approx(epsilon_per_mil(expected_alpha))
 
 
@@ -77,13 +77,13 @@ def test_molecule_reference(synthetic_h5_path) -> None:
     mol_a = provider.get_molecule(1)
     mol_b = provider.get_molecule(2)
     ref = MoleculeReference(reference_molecule=mol_b, reference_atom_index=0)
-    beta = ref.resolve_beta(
+    rpfr = ref.resolve_rpfr(
         target_molecule=mol_a,
         target_atom_index=0,
         element="C",
         temperature=300.0,
     )
-    assert beta == pytest.approx(mol_b.sites[0].beta_at(300.0))
+    assert rpfr == pytest.approx(mol_b.sites[0].rpfr_at(300.0))
 
 
 def test_clumping_delta() -> None:
@@ -114,9 +114,9 @@ def test_fingerprint_matching(synthetic_h5_path) -> None:
 def test_run_molecule_analysis_dispatch(synthetic_h5_path) -> None:
     provider = HDF5Provider(synthetic_h5_path)
     mol = provider.get_molecule(1)
-    request = AnalysisRequest(kind=AnalysisKind.BETA, temperature=300.0)
+    request = AnalysisRequest(kind=AnalysisKind.RPFR, temperature=300.0)
     result = run_molecule_analysis(mol, request)
-    assert result.sites[0].value == pytest.approx(mol.sites[0].beta_at(300.0))
+    assert result.sites[0].value == pytest.approx(mol.sites[0].rpfr_at(300.0))
 
     arrays = provider.load_arrays(1)
     clump_request = AnalysisRequest(kind=AnalysisKind.CLUMPING, temperature=300.0)

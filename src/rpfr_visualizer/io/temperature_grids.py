@@ -10,15 +10,15 @@ three levels:
 * ``medium`` -- consecutive temperatures at least ~10 % apart (29 of 72).
 * ``coarse`` -- consecutive temperatures at least ~28 % apart (16 of 72).
 
-Spacing is by ratio, i.e. even in ln T, so the low-temperature end, where β
+Spacing is by ratio, i.e. even in ln T, so the low-temperature end, where RPFR
 changes fastest, keeps its points. 273.15 K, 298.15 K and both ends of the
 stored range are always kept. Levels are derived from whatever grid a file
 stores, so an older 13- or 15-point file gets its own, smaller levels.
 
 A model trained on a coarser level predicts the other stored temperatures by
 :func:`expand_to_grid`: a monotone cubic (PCHIP) in ``1/T``, the variable
-``ln β`` is smoothest in. Measured on all 1,298 molecules of the QM9s v2.6 1%
-subsample against the stored values, that adds an RMS error in ``1000 ln β`` of
+``ln RPFR`` is smoothest in. Measured on all 1,298 molecules of the QM9s v2.6 1%
+subsample against the stored values, that adds an RMS error in ``1000 ln RPFR`` of
 0.004 ‰ (C) and 0.03 ‰ (H) from the medium level, and 0.025 ‰ (C) and 0.20 ‰
 (H) from the coarse level (worst site: 0.84 ‰, H).
 """
@@ -53,7 +53,7 @@ def grid_columns(temperatures: Sequence[float], level: str) -> np.ndarray:
     """Indices into *temperatures* (in its own order) of the *level* grid.
 
     Returned ascending by index, so ``temperatures[cols]`` keeps the stored
-    order and can index the stored β arrays directly.
+    order and can index the stored RPFR arrays directly.
     """
     level = check_level(level)
     temps = np.asarray(temperatures, dtype=float)
@@ -124,7 +124,7 @@ def expand_to_grid(
 ) -> np.ndarray:
     """Values on the *source* temperatures, carried to the *target* temperatures.
 
-    For a quantity like ``1000 ln β``: monotone cubic in ``1/T`` through the
+    For a quantity like ``1000 ln RPFR``: monotone cubic in ``1/T`` through the
     source points, exact at every target temperature that is also a source
     temperature. Targets outside the source range are NaN rather than
     extrapolated.

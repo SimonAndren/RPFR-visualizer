@@ -45,11 +45,11 @@ when building the file (`provenance.tr_method`).
 
 ---
 
-## Clumping factors vs SSI betas
+## Clumping factors vs SSI RPFRs
 
 | Dataset | Meaning | Typical values |
 |---------|---------|----------------|
-| `rpfr_single` | SSI reduced partition function ratio β per site | H: ≫1; C/N/O: ≥1 |
+| `rpfr_single` | SSI reduced partition function ratio (RPFR) per site | H: ≫1; C/N/O: ≥1 |
 | `clumping` | Pairwise **multiplicative clumping factor** C | Off-diagonal: ≥1; often ≈1.000–1.01, pairs up to ~2+ |
 
 The clumping **anomaly** is:
@@ -63,7 +63,7 @@ Delta = ln(C)
 - Most QM9s pairs sit very close to 1, but **elevated clumping is normal** for some
   pairs (typical max C per molecule ≈ 1.5–2; higher values occur)
 
-`clumping` is **not** the product `β_i × β_j`. The check `rpfr.clumping_factor`
+`clumping` is **not** the product `RPFR_i × RPFR_j`. The check `rpfr.clumping_factor`
 validates:
 
 | Condition | Status |
@@ -193,7 +193,7 @@ Loaded from root HDF5 attr `qc_thresholds` when present; otherwise:
 | Tag | Meaning |
 |-----|---------|
 | `rpfr_bulk` | Corpus-level RPFR distributions |
-| `rpfr_site` | Trust per-atom β values |
+| `rpfr_site` | Trust per-atom RPFR values |
 | `clumping` | Pair clumping factors |
 | `local_env` | `local_smiles`, `topo_dist`, bond metadata |
 | `ml_features` | ML featurization from subgraphs |
