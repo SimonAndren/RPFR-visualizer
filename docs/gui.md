@@ -156,10 +156,10 @@ measured. None of the methods is *accurate* between 20 K and 60 K, where
 nothing is stored; below 60 K, prefer the stored points.
 
 The setting applies to everything that reports RPFR at one temperature — the
-curve, the atom colours, and the CSV, which records it in a `beta_method`
-column. From Python it is the `method=` argument on `interpolate_beta`,
-`beta_curve`, `beta_at_temperature` and `SiteRecord.beta_at`, and
-`AnalysisRequest.beta_method` for a whole analysis.
+curve, the atom colours, and the CSV, which records it in an `rpfr_method`
+column. From Python it is the `method=` argument on `interpolate_rpfr`,
+`rpfr_curve`, `rpfr_at_temperature` and `SiteRecord.rpfr_at`, and
+`AnalysisRequest.rpfr_method` for a whole analysis.
 
 ### Downloading several temperatures at once
 
@@ -169,7 +169,7 @@ get the one temperature on screen, which is what the export always did.
 
 One row per site **per temperature**, with a site's temperatures contiguous, so
 a calibration fit reads straight off the file. Each row carries its own
-`temperature_K`, `on_grid` and `beta_method`, so a file mixing stored and
+`temperature_K`, `on_grid` and `rpfr_method`, so a file mixing stored and
 fitted temperatures says which each row was. The count above the button
 already accounts for the multiplication, and a multi-temperature file is named
 `..._3T.csv` rather than for any one of them.
@@ -226,16 +226,16 @@ than "none here".
 Takes the molecule on screen, or the current search results, and writes a CSV
 at the temperature and quantity already chosen on Explore. One row is one atom
 site: dataset, molecule key, SMILES, formula, atom index, element, RPFR (column
-`beta`), the displayed quantity, and the reference RPFR (`reference_beta`) when
+`rpfr`), the displayed quantity, and the reference RPFR (`reference_rpfr`) when
 α or 1000 ln α is selected.
 
 Explore lists the first 200 matches; a results download includes every match,
 and the page gives the true count before you click. Several temperatures can be
-exported at once (`250, 273.15, 298.15`, or `coarse`); a `beta_method` column
+exported at once (`250, 273.15, 298.15`, or `coarse`); an `rpfr_method` column
 says which rows were fitted.
 
-Under a model, `beta_source` reads `model:<name>`, and two more columns are
-filled: `beta_sigma_permil`, the σ of the predicted `1000 ln RPFR` in ‰ at that
+Under a model, `rpfr_source` reads `model:<name>`, and two more columns are
+filled: `rpfr_sigma_permil`, the σ of the predicted `1000 ln RPFR` in ‰ at that
 row's temperature, and `match_radius`, the R0–R5 it was looked up by. Both
 are empty for dataset values.
 

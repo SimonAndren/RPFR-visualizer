@@ -77,7 +77,7 @@ from rpfr_visualizer import QM9sDataset
 
 ds = QM9sDataset(Path("data/raw/qm9s_v2.2_1pt.h5"))
 mol = ds.get_molecule(ds.molecule_ids[0])
-print(mol.smiles, mol.sites[0].beta_at(298.15))
+print(mol.smiles, mol.sites[0].rpfr_at(298.15))
 ```
 
 Off-grid temperatures are fitted in ln RPFR against 1/T, by default with a local

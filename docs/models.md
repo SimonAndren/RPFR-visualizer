@@ -323,7 +323,7 @@ scratch on an M1 Pro, roughly 4 h instead of 19 h. A coarse MPNN has not been tr
   element and match radius, not a statement about this one site. Two sites in
   the same cell get the same σ.
 
-The CSV download has a `beta_source` column (`dft` or
+The CSV download has an `rpfr_source` column (`dft` or
 `model:<name>`), so a model export can always be told apart from a dataset
 export.
 

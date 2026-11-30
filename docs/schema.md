@@ -96,7 +96,7 @@ T is the number of stored temperatures: 72 in schema 2.6 (see the table above).
 | `molecule_id` | int | QM9s molecule index |
 | `atom_index` | int | Substituted atom position |
 | `element` | str | H, C, N, or O |
-| `beta` | float[T] | RPFR at each temperature |
+| `rpfr` | float[T] | RPFR at each temperature |
 | `temperatures` | float[T] | Temperature grid |
 | `local_smiles` | str[5] | Site fingerprints R1-R5 |
 | `source` | str | `dft` or `model_<version>` |

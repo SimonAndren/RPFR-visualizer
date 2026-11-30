@@ -45,7 +45,7 @@ when building the file (`provenance.tr_method`).
 
 ---
 
-## Clumping factors vs SSI betas
+## Clumping factors vs SSI RPFRs
 
 | Dataset | Meaning | Typical values |
 |---------|---------|----------------|
