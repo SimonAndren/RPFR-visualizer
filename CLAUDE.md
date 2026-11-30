@@ -8,7 +8,7 @@ This repo lives in `~/RPFR/RPFR-visualizer` (old path `~/RPFR-visualizer` is a l
 - Claude commits on feature branches without asking (cadence below); asks before any push, PR or merge.
 - Before every commit: tests, lint and format (below); no personal data (home paths such as `/Users/...`, email addresses); notebooks committed without outputs (`test_no_outputs_are_committed`).
 - `.claude/` is excluded in `.git/info/exclude`; `data/` is gitignored and stays local.
-- User-facing labels say RPFR, to match the papers; code names (`beta_at`, ...) may keep β.
+- RPFR everywhere, to match the papers: labels, CSV columns, API keys and code names (`rpfr_at`, ...); old β names exist only as deprecated aliases (`_deprecated.py`). The one-site mass-law quantity is ¹⁷/¹⁸κ.
 - Name the repo in git commands run from `~/RPFR`: `git -C RPFR-visualizer ...`.
 
 ## Project Overview
@@ -153,7 +153,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/):
 
 ```
 feat: add QC summary panel to viz module
-fix: correct beta_at for off-grid temperatures
+fix: correct rpfr_at for off-grid temperatures
 docs: update schema.md with v2.1 attrs
 test: add loader edge case for missing coordinates
 refactor: extract HDF5 decode helpers
