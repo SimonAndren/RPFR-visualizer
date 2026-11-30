@@ -112,6 +112,10 @@ See [CITATION.cff](CITATION.cff); GitHub's "Cite this repository" button reads i
 }
 ```
 
+## Use of AI tools
+
+This package was developed with Claude Code (Anthropic) as a coding assistant. Commits it contributed to carry a `Co-Authored-By` line.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
