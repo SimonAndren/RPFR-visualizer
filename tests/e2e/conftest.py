@@ -108,7 +108,7 @@ def _reset_between_tests(e2e_session) -> None:
     state = controller.state
     state.temperature = 298.15
     state.element = "C"
-    state.kind = type(state.kind).BETA
+    state.kind = type(state.kind).RPFR
     state.reference_mode = "element_mean"
     state.top_n = 15
     state.show_hydrogens = True

@@ -12,19 +12,20 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from rpfr_visualizer._deprecated import renamed_fields
 from rpfr_visualizer.analysis.models import AnalysisKind
 from rpfr_visualizer.analysis.temperature import DEFAULT_METHOD
 
 #: How alpha/epsilon are referenced.
 #:
 #: ``none`` and ``element_mean`` both use the in-molecule element mean; ``none``
-#: exists because beta needs no reference at all.
+#: exists because RPFR needs no reference at all.
 ReferenceMode = Literal["none", "element_mean", "standard", "mol_b", "self"]
 
 #: Elements carrying RPFR data in these datasets.
 ELEMENTS: tuple[str, ...] = ("H", "C", "N", "O")
 
-#: The β source meaning "the values stored in the file". Any other source is the
+#: The RPFR source meaning "the values stored in the file". Any other source is the
 #: name of a trained empirical model.
 DATASET_SOURCE = "dataset"
 
@@ -43,13 +44,14 @@ class LoadedMolecule:
         return f"{self.dataset}:{self.key}"
 
 
+@renamed_fields({"beta_source": "rpfr_source", "beta_method": "rpfr_method"})
 @dataclass
 class ExplorerState:
     """Everything the user has chosen. No widgets, no data, no I/O."""
 
     dataset: str = ""
-    #: Where β come from: :data:`DATASET_SOURCE` or a trained model's name.
-    beta_source: str = DATASET_SOURCE
+    #: Where RPFRs come from: :data:`DATASET_SOURCE` or a trained model's name.
+    rpfr_source: str = DATASET_SOURCE
 
     # Selection
     mol_a: LoadedMolecule | None = None
@@ -58,13 +60,13 @@ class ExplorerState:
     anchor_atom_index: int = 0
 
     # What to compute
-    kind: AnalysisKind = AnalysisKind.BETA
+    kind: AnalysisKind = AnalysisKind.RPFR
     temperature: float = 298.15
     #: Which interpolant answers an off-grid temperature. One setting for the
-    #: whole page: the β curve, the atom colours and the CSV all read β at the
+    #: whole page: the RPFR curve, the atom colours and the CSV all read RPFR at the
     #: same temperature, and showing two different numbers for it would be a
     #: bug rather than a choice. Ignored at a stored temperature.
-    beta_method: str = DEFAULT_METHOD
+    rpfr_method: str = DEFAULT_METHOD
     element: str | None = "C"
     reference_mode: ReferenceMode = "element_mean"
     standard_overrides: dict[str, float] = field(default_factory=dict)
@@ -118,7 +120,7 @@ class ExplorerState:
 
     def needs_reference(self) -> bool:
         """True when the chosen quantity is defined against a reference."""
-        return self.kind != AnalysisKind.BETA
+        return self.kind != AnalysisKind.RPFR
 
     def describe_quantity(self) -> str:
         """Short human label for the current quantity and temperature."""

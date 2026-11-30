@@ -2,7 +2,7 @@
 
 A :class:`GraphTable` holds many molecules as one disjoint graph: per-atom
 features, directed edges in both directions with per-bond features, and the
-``1000 ln β`` target per atom. Like :class:`~rpfr_visualizer.empirical.sites.SiteTable`
+``1000 ln RPFR`` target per atom. Like :class:`~rpfr_visualizer.empirical.sites.SiteTable`
 it is built either straight from the HDF5 file, for training, or from loaded
 :class:`~rpfr_visualizer.io.schema.MoleculeRecord` objects, for prediction --
 through one builder, so the two paths cannot featurise a molecule differently.
@@ -202,7 +202,7 @@ class GraphTable:
         x: Atom features, ``(n_atoms, N_ATOM_FEATURES)``.
         edge_index: ``(2, n_edges)`` table-wide atom indices, each bond both ways.
         edge_attr: Edge features, ``(n_edges, N_EDGE_FEATURES)``.
-        y: ``1000 ln β`` per atom and temperature; NaN where undefined.
+        y: ``1000 ln RPFR`` per atom and temperature; NaN where undefined.
         has_graph: Per molecule; False when it lacks ``bond_order``.
         temperatures: The grid the columns of *y* refer to.
     """
@@ -328,7 +328,7 @@ class GraphTable:
                 paths if any(paths) else None,
                 [bool(site.atom_aromaticity) for site in sites],
                 [site.atom_hybridization or "" for site in sites],
-                np.array([site.beta for site in sites], dtype=np.float64).reshape(len(sites), -1),
+                np.array([site.rpfr for site in sites], dtype=np.float64).reshape(len(sites), -1),
             )
         return builder.build(temperatures)
 
@@ -356,7 +356,7 @@ class _GraphBuilder:
         paths: Sequence[Sequence[str]] | None,
         aromatic: Sequence[bool],
         hybridization: Sequence[str],
-        beta: np.ndarray,
+        rpfr: np.ndarray,
     ) -> None:
         n = len(elements)
         elements = [str(e) for e in elements]
@@ -377,7 +377,7 @@ class _GraphBuilder:
         if attr:
             self.edge_attr.append(np.vstack(attr))
         if n:
-            self.y.append(to_target(beta.reshape(n, -1)))
+            self.y.append(to_target(rpfr.reshape(n, -1)))
         self.has_graph.append(paths is not None and n > 0)
         self.offset += n
 

@@ -6,6 +6,7 @@ import math
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from rpfr_visualizer._deprecated import renamed_fields
 from rpfr_visualizer.io.schema import HEAVY_ELEMENTS
 
 if TYPE_CHECKING:
@@ -21,6 +22,7 @@ class ValidationIssue:
     message: str
 
 
+@renamed_fields({"n_nan_beta": "n_nan_rpfr", "n_unphysical_beta": "n_unphysical_rpfr"})
 @dataclass
 class ValidationReport:
     """Aggregated QC report for a dataset."""
@@ -28,8 +30,8 @@ class ValidationReport:
     n_molecules: int
     n_qc_pass: int
     n_qc_fail: int
-    n_nan_beta: int
-    n_unphysical_beta: int
+    n_nan_rpfr: int
+    n_unphysical_rpfr: int
     issues: list[ValidationIssue] = field(default_factory=list)
 
     @property
@@ -49,8 +51,8 @@ class ValidationReport:
             "n_qc_pass": self.n_qc_pass,
             "n_qc_fail": self.n_qc_fail,
             "qc_pass_rate": self.qc_pass_rate,
-            "n_nan_beta": self.n_nan_beta,
-            "n_unphysical_beta": self.n_unphysical_beta,
+            "n_nan_rpfr": self.n_nan_rpfr,
+            "n_unphysical_rpfr": self.n_unphysical_rpfr,
             "flagged_molecule_ids": self.flagged_molecule_ids,
         }
 
@@ -75,16 +77,16 @@ def derive_qc_pass(
     )
 
 
-def _beta_has_nan_or_inf(beta: tuple[float, ...]) -> bool:
-    return any(not math.isfinite(v) for v in beta)
+def _rpfr_has_nan_or_inf(rpfr: tuple[float, ...]) -> bool:
+    return any(not math.isfinite(v) for v in rpfr)
 
 
-def _beta_is_unphysical(element: str, beta: tuple[float, ...]) -> bool:
-    """Flag unphysical beta values (heavy elements should have beta >= 1)."""
+def _rpfr_is_unphysical(element: str, rpfr: tuple[float, ...]) -> bool:
+    """Flag unphysical RPFR values (heavy elements should have RPFR >= 1)."""
     if element in HEAVY_ELEMENTS:
-        return any(v < 1.0 for v in beta if math.isfinite(v))
+        return any(v < 1.0 for v in rpfr if math.isfinite(v))
     # Hydrogen RPFR values are typically >> 1; flag non-positive values.
-    return any(v <= 0.0 for v in beta if math.isfinite(v))
+    return any(v <= 0.0 for v in rpfr if math.isfinite(v))
 
 
 def validate_molecule(mol) -> list[ValidationIssue]:
@@ -114,22 +116,22 @@ def validate_molecule(mol) -> list[ValidationIssue]:
         )
 
     for site in mol.sites:
-        if _beta_has_nan_or_inf(site.beta):
+        if _rpfr_has_nan_or_inf(site.rpfr):
             issues.append(
                 ValidationIssue(
                     molecule_id=mol.molecule_id,
-                    issue_type="nan_beta",
-                    message=f"NaN/Inf beta at atom_index={site.atom_index}",
+                    issue_type="nan_rpfr",
+                    message=f"NaN/Inf RPFR at atom_index={site.atom_index}",
                 )
             )
-        elif _beta_is_unphysical(site.element, site.beta):
+        elif _rpfr_is_unphysical(site.element, site.rpfr):
             issues.append(
                 ValidationIssue(
                     molecule_id=mol.molecule_id,
-                    issue_type="unphysical_beta",
+                    issue_type="unphysical_rpfr",
                     message=(
                         f"Unphysical RPFR for {site.element} at "
-                        f"atom_index={site.atom_index}: min={min(site.beta):.4f}"
+                        f"atom_index={site.atom_index}: min={min(site.rpfr):.4f}"
                     ),
                 )
             )
@@ -140,8 +142,8 @@ def validate_molecule(mol) -> list[ValidationIssue]:
 def validate_dataset(dataset: QM9sDataset) -> ValidationReport:
     """Validate all molecules in a dataset and return an aggregated report."""
     n_qc_pass = 0
-    n_nan_beta = 0
-    n_unphysical_beta = 0
+    n_nan_rpfr = 0
+    n_unphysical_rpfr = 0
     all_issues: list[ValidationIssue] = []
 
     for mol in dataset:
@@ -149,10 +151,10 @@ def validate_dataset(dataset: QM9sDataset) -> ValidationReport:
             n_qc_pass += 1
         mol_issues = validate_molecule(mol)
         for issue in mol_issues:
-            if issue.issue_type == "nan_beta":
-                n_nan_beta += 1
-            elif issue.issue_type == "unphysical_beta":
-                n_unphysical_beta += 1
+            if issue.issue_type == "nan_rpfr":
+                n_nan_rpfr += 1
+            elif issue.issue_type == "unphysical_rpfr":
+                n_unphysical_rpfr += 1
         all_issues.extend(mol_issues)
 
     n_molecules = len(dataset)
@@ -163,7 +165,7 @@ def validate_dataset(dataset: QM9sDataset) -> ValidationReport:
         n_molecules=n_molecules,
         n_qc_pass=n_qc_pass,
         n_qc_fail=n_qc_fail,
-        n_nan_beta=n_nan_beta,
-        n_unphysical_beta=n_unphysical_beta,
+        n_nan_rpfr=n_nan_rpfr,
+        n_unphysical_rpfr=n_unphysical_rpfr,
         issues=all_issues,
     )

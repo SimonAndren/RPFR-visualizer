@@ -55,7 +55,7 @@ class EnrichmentView:
         temperature: float = 300.0,
         title: str | None = None,
         stats: ElementStatsCache | None = None,
-        quantity_kind: str = "beta",
+        quantity_kind: str = "rpfr",
         show_hydrogens: bool = True,
         display_kind: str | None = None,
     ) -> None:
@@ -93,10 +93,10 @@ class EnrichmentView:
         values = result.per_atom_array(molecule.n_atoms)
         kind = result.kind.value
         # No silent default. A clumping or mass-law result routed through here
-        # would have been coloured and captioned as beta -- wrong numbers under
+        # would have been coloured and captioned as RPFR -- wrong numbers under
         # a confident label, which is the worst failure this view can have.
         scales = {
-            "beta": "beta",
+            "rpfr": "rpfr",
             "alpha": "alpha",
             "epsilon": "epsilon",
             "ln_alpha": "epsilon",
@@ -256,7 +256,7 @@ class EnrichmentView:
             is_focus = idx in focus
             if is_focus and element in bounds_by_element:
                 vmin, vmax = bounds_by_element[element]
-                symmetric = self.quantity_kind != "beta"
+                symmetric = self.quantity_kind not in ("rpfr", "beta")
                 color, opacity = cpk_fingerprint_style(
                     element,
                     val,

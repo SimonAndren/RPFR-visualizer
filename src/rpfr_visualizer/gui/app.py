@@ -347,12 +347,12 @@ def _post_dataset(session: ExplorerSession, params: dict[str, str], body: Any) -
 
 @route("POST", "/api/source")
 def _post_source(session: ExplorerSession, params: dict[str, str], body: Any) -> Response:
-    """Take β from the dataset or a trained model. Reloads what is loaded."""
+    """Take RPFR from the dataset or a trained model. Reloads what is loaded."""
     name = body.get("name")
     if not name:
         raise ValueError("Which RPFR source? Pass a name.")
     with session.use() as controller:
-        controller.use_beta_source(str(name))
+        controller.use_rpfr_source(str(name))
         session.touch(payloads.state_payload)
     return json_response(session.snapshot())
 

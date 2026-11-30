@@ -1,6 +1,6 @@
 """Isotopic fingerprint explorer for ranking enrichment across sites.
 
-Student-facing helpers: rank sites by |β|/|ε| under chosen conditions,
+Student-facing helpers: rank sites by |RPFR|/|ε| under chosen conditions,
 group by local chemical environment, and find similar sites.
 """
 
@@ -10,6 +10,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
+from rpfr_visualizer._deprecated import warn_renamed
 from rpfr_visualizer.analysis.analyze import run_molecule_analysis
 from rpfr_visualizer.analysis.fingerprint import find_exact_matches, find_similar_sites, shells
 from rpfr_visualizer.analysis.models import AnalysisKind, AnalysisRequest, MoleculeAnalysisResult
@@ -56,8 +57,8 @@ CONDITION_PRESETS: dict[str, dict[str, Any]] = {
             "ε at 298.15 K vs within-molecule same-element mean (relative; no absolute standard)"
         ),
     },
-    "cold_beta": {
-        "kind": AnalysisKind.BETA,
+    "cold_rpfr": {
+        "kind": AnalysisKind.RPFR,
         "temperature": 100.0,
         "description": "Absolute RPFR at 100 K (no reference / standard)",
     },
@@ -87,10 +88,13 @@ def request_from_preset(
     ----------
     stats:
         Optional :class:`~rpfr_visualizer.analysis.element_stats.ElementStatsCache`
-        used by the ``vs_standard`` preset (dataset median β(T)).
+        used by the ``vs_standard`` preset (dataset median RPFR(T)).
     standard_overrides:
-        Optional constant β overrides per element (editable session standards).
+        Optional constant RPFR overrides per element (editable session standards).
     """
+    if preset == "cold_beta":
+        warn_renamed('preset "cold_beta"', 'preset "cold_rpfr"')
+        preset = "cold_rpfr"
     if preset not in CONDITION_PRESETS:
         available = ", ".join(sorted(CONDITION_PRESETS))
         raise KeyError(f"Unknown preset {preset!r}. Available: {available}")
@@ -101,8 +105,8 @@ def request_from_preset(
     if kind in {AnalysisKind.ALPHA, AnalysisKind.EPSILON, AnalysisKind.LN_ALPHA}:
         ref_mode = cfg.get("reference", "self")
         if ref_mode == "standard":
-            overrides = dict(standard_overrides or cfg.get("standard_betas") or {})
-            reference = StandardReference(beta_by_element=overrides, stats=stats)
+            overrides = dict(standard_overrides or cfg.get("standard_rpfrs") or {})
+            reference = StandardReference(rpfr_by_element=overrides, stats=stats)
         elif ref_mode == "element_mean":
             reference = ElementMeanReference()
         else:
@@ -131,7 +135,7 @@ def rank_sites(
     molecules:
         List of ``(dataset, key, Molecule)`` triples (typically search hits).
     request:
-        Analysis to run (beta / alpha / epsilon / …).
+        Analysis to run (rpfr / alpha / epsilon / …).
     top_n:
         Maximum number of ranked sites to return.
     element:

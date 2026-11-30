@@ -21,9 +21,9 @@ def test_stats_from_molecules(synthetic_h5_path: Path) -> None:
     assert cache.n_sites > 0
     assert "C" in cache.elements() or "H" in cache.elements()
     element = cache.elements()[0]
-    med = cache.median_beta(element, 300.0)
+    med = cache.median_rpfr(element, 300.0)
     assert med is not None and med > 0
-    rng = cache.quantity_range(element, 300.0, kind="beta")
+    rng = cache.quantity_range(element, 300.0, kind="rpfr")
     assert rng is not None
     lo, hi = rng
     assert lo <= med <= hi
@@ -46,7 +46,7 @@ def test_stats_off_grid_median(synthetic_h5_path: Path) -> None:
     mols = [provider.get_molecule(mid) for mid in provider.list_ids()]
     cache = ElementStatsCache.from_molecules(mols)
     element = cache.elements()[0]
-    med = cache.median_beta(element, 250.0, warn=False)
+    med = cache.median_rpfr(element, 250.0, warn=False)
     assert med is not None and med > 0
 
 
@@ -63,13 +63,13 @@ def test_standard_reference_uses_median(synthetic_h5_path: Path) -> None:
     element = cache.elements()[0]
     ref = StandardReference(stats=cache)
     mol = mols[0]
-    resolved = ref.resolve_beta(
+    resolved = ref.resolve_rpfr(
         target_molecule=mol,
         target_atom_index=0,
         element=element,
         temperature=300.0,
     )
-    assert resolved == pytest.approx(cache.median_beta(element, 300.0))  # type: ignore[arg-type]
+    assert resolved == pytest.approx(cache.median_rpfr(element, 300.0))  # type: ignore[arg-type]
 
 
 def test_standard_reference_override(synthetic_h5_path: Path) -> None:
@@ -80,7 +80,7 @@ def test_standard_reference_override(synthetic_h5_path: Path) -> None:
     ref = StandardReference(stats=cache).with_override(element, 1.234)
     mol = mols[0]
     assert (
-        ref.resolve_beta(
+        ref.resolve_rpfr(
             target_molecule=mol,
             target_atom_index=0,
             element=element,
@@ -89,12 +89,12 @@ def test_standard_reference_override(synthetic_h5_path: Path) -> None:
         == 1.234
     )
     cleared = ref.without_override(element)
-    assert cleared.resolve_beta(
+    assert cleared.resolve_rpfr(
         target_molecule=mol,
         target_atom_index=0,
         element=element,
         temperature=300.0,
-    ) == pytest.approx(cache.median_beta(element, 300.0))  # type: ignore[arg-type]
+    ) == pytest.approx(cache.median_rpfr(element, 300.0))  # type: ignore[arg-type]
 
 
 def test_vs_standard_preset_with_stats(synthetic_h5_path: Path) -> None:

@@ -32,10 +32,10 @@ from rpfr_visualizer.viz.explorer.state import DATASET_SOURCE, ELEMENTS
 #: it cannot drift when a field is added.
 #:
 #: ``dataset`` routes through its own endpoint because switching datasets also
-#: resets the selection, and ``beta_source`` through its own because switching
+#: resets the selection, and ``rpfr_source`` through its own because switching
 #: it reloads every molecule; ``mol_a``/``mol_b`` hold whole molecules and are set by
 #: loading, not by assignment.
-_NOT_WRITABLE = {"dataset", "beta_source", "mol_a", "mol_b"}
+_NOT_WRITABLE = {"dataset", "rpfr_source", "mol_a", "mol_b"}
 
 WRITABLE_FIELDS: frozenset[str] = frozenset(
     f.name for f in fields(ExplorerState) if f.name not in _NOT_WRITABLE
@@ -44,7 +44,7 @@ WRITABLE_FIELDS: frozenset[str] = frozenset(
 #: Quantities the per-site view can draw. Clumping and mass-law are pair/array
 #: quantities that a per-atom colour cannot represent.
 QUANTITIES: tuple[tuple[str, str], ...] = (
-    (AnalysisKind.BETA.value, "RPFR — reduced partition function ratio"),
+    (AnalysisKind.RPFR.value, "RPFR — reduced partition function ratio"),
     (AnalysisKind.ALPHA.value, "α — fractionation factor"),
     (AnalysisKind.LN_ALPHA.value, "1000 ln α (‰)"),
 )
@@ -127,8 +127,8 @@ def subsample_label(controller: ExplorerController) -> str:
     return f"{shown}% subsample"
 
 
-def beta_source_options(controller: ExplorerController) -> list[dict[str, Any]]:
-    """The β-source menu: the dataset, then each trained model with its score."""
+def rpfr_source_options(controller: ExplorerController) -> list[dict[str, Any]]:
+    """The RPFR-source menu: the dataset, then each trained model with its score."""
     options: list[dict[str, Any]] = [{"value": DATASET_SOURCE, "label": "dataset (DFT)"}]
     for name, info in controller.models.infos().items():
         sigma = info.test_sigma()
@@ -163,8 +163,8 @@ def state_payload(controller: ExplorerController) -> dict[str, Any]:
         "dataset": controller.dataset,
         "datasets": list(controller.available_datasets()),
         "subsample": subsample_label(controller),
-        "beta_source": state.beta_source,
-        "beta_sources": beta_source_options(controller),
+        "rpfr_source": state.rpfr_source,
+        "rpfr_sources": rpfr_source_options(controller),
         "temperatures": [float(t) for t in grid],
         "temperature_grids": [
             {"value": level, "label": f"{level} ({len(grid_temperatures(stored, level))})"}
@@ -178,7 +178,7 @@ def state_payload(controller: ExplorerController) -> dict[str, Any]:
             for v, label in REFERENCE_MODES
         ],
         "needs_reference": state.needs_reference(),
-        "beta_methods": [{"value": v, "label": label} for v, label in INTERPOLATION_METHODS],
+        "rpfr_methods": [{"value": v, "label": label} for v, label in INTERPOLATION_METHODS],
         "settings": settings,
         "slots": {"a": slot_payload(controller, "a"), "b": slot_payload(controller, "b")},
         "anchor_options": {
@@ -292,7 +292,7 @@ def coerce_setting(name: str, value: Any, *, grid: Sequence[float] | None = None
         # Validated against what this view offers, not against the enum.
         # Clumping and mass_law are real AnalysisKind members kept out of the
         # colour picker because the per-atom view normalises against cached
-        # dataset percentiles, which exist for beta, alpha and epsilon only.
+        # dataset percentiles, which exist for rpfr, alpha and epsilon only.
         # They are shown as charts in the Derived panel instead, where an
         # absolute scale is fine. (Mass law is a plain per-atom scalar, and
         # clumping's per-atom value is a mean over that atom's partners -- a
@@ -333,7 +333,7 @@ def coerce_setting(name: str, value: Any, *, grid: Sequence[float] | None = None
             raise ValueError("A clumping pair needs two different atoms.")
         return (first, second)
 
-    if name == "beta_method":
+    if name == "rpfr_method":
         # parse_method owns the vocabulary; repeating it here would let the
         # two drift and let the UI offer something the fit cannot do.
         parse_method(value if value not in ("", None) else None)

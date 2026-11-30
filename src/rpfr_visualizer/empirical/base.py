@@ -1,6 +1,6 @@
 """What every empirical model is, and how one is stored.
 
-A model predicts ``1000 ln β`` for each site of a molecule at each temperature
+A model predicts ``1000 ln RPFR`` for each site of a molecule at each temperature
 of the grid it was trained on. The explorer only ever calls
 :meth:`EmpiricalModel.predict_molecule`; how the model reads the molecule --
 bond paths, local environments, a graph, orbital features -- is its own
@@ -71,7 +71,7 @@ def _importable(module: str) -> bool:
 
 
 class EmpiricalModel(ABC):
-    """A fitted predictor of per-site ``1000 ln β``.
+    """A fitted predictor of per-site ``1000 ln RPFR``.
 
     Attributes:
         kind: Registry name, also the default file name.
@@ -132,7 +132,7 @@ class EmpiricalModel(ABC):
 
     @abstractmethod
     def predict_molecule(self, molecule: MoleculeRecord) -> np.ndarray:
-        """``1000 ln β`` for every site, ``(n_atoms, n_temperatures)``; NaN if unknown."""
+        """``1000 ln RPFR`` for every site, ``(n_atoms, n_temperatures)``; NaN if unknown."""
 
     # ----------------------------------------------------------- persistence
 
@@ -180,7 +180,7 @@ class SiteTableModel(EmpiricalModel):
 
     @abstractmethod
     def predict_table(self, table: SiteTable, rows: np.ndarray) -> np.ndarray:
-        """``1000 ln β`` for *rows* of *table*, ``(len(rows), n_temperatures)``."""
+        """``1000 ln RPFR`` for *rows* of *table*, ``(len(rows), n_temperatures)``."""
 
     def predict_molecule(self, molecule: MoleculeRecord) -> np.ndarray:
         table = SiteTable.from_molecules([molecule])
@@ -211,7 +211,7 @@ class GraphTableModel(EmpiricalModel):
 
     @abstractmethod
     def predict_graphs(self, graphs: GraphTable, molecules: np.ndarray) -> np.ndarray:
-        """``1000 ln β`` for the atoms of *molecules*, in :meth:`GraphTable.atoms_of` order."""
+        """``1000 ln RPFR`` for the atoms of *molecules*, in :meth:`GraphTable.atoms_of` order."""
 
     def predict_molecule(self, molecule: MoleculeRecord) -> np.ndarray:
         graphs = GraphTable.from_molecules([molecule])

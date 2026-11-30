@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from rpfr_visualizer._deprecated import renamed_method
 from rpfr_visualizer.analysis.analyze import run_molecule_analysis
 from rpfr_visualizer.analysis.clumping import clumping_delta
 from rpfr_visualizer.analysis.element_stats import ElementStatsCache
@@ -34,7 +35,7 @@ from rpfr_visualizer.analysis.reference import (
     SelfReference,
     StandardReference,
 )
-from rpfr_visualizer.analysis.temperature import beta_curve, grid_index
+from rpfr_visualizer.analysis.temperature import grid_index, rpfr_curve
 from rpfr_visualizer.empirical.store import ModelStore
 from rpfr_visualizer.io.molecule_index import MoleculeIndex, build_or_load_index, index_cache_path
 from rpfr_visualizer.io.providers import DatasetCatalog, HDF5Provider, MoleculeArrays
@@ -124,7 +125,7 @@ class ExplorerController:
         # statistics that are already on disk.
         self.data_dir = Path(data_dir) if data_dir is not None else Path("data")
         self._max_stats_molecules = max_stats_molecules
-        #: Trained empirical models the β can be switched to. Looked for under
+        #: Trained empirical models the RPFRs can be switched to. Looked for under
         #: the data directory unless pointed elsewhere; an absent directory
         #: simply means "dataset values only".
         self.models = ModelStore(
@@ -181,7 +182,7 @@ class ExplorerController:
     def temperatures(self) -> tuple[float, ...]:
         """The stored grid, in file order.
 
-        The order is positionally coupled to the beta arrays: ``grid_index()``
+        The order is positionally coupled to the RPFR arrays: ``grid_index()``
         returns an index into *this* tuple and callers use it to index
         ``rpfr_single``. Never sort this — use :attr:`temperatures_for_display`.
         """
@@ -240,27 +241,27 @@ class ExplorerController:
             self._index = build_or_load_index(self.catalog, self._index_cache)
         return self._index
 
-    # ------------------------------------------------------------ β source
+    # ------------------------------------------------------------ RPFR source
 
-    def available_beta_sources(self) -> tuple[str, ...]:
+    def available_rpfr_sources(self) -> tuple[str, ...]:
         """``dataset`` followed by every trained model found."""
         return (DATASET_SOURCE, *self.models.names())
 
-    def use_beta_source(self, name: str) -> None:
-        """Take β from the dataset or from a trained model.
+    def use_rpfr_source(self, name: str) -> None:
+        """Take RPFR from the dataset or from a trained model.
 
         Everything already loaded is reloaded under the new source, so the two
         slots and the ranking pool never mix dataset values with predictions.
         """
-        if name not in self.available_beta_sources():
+        if name not in self.available_rpfr_sources():
             raise KeyError(
-                f"No RPFR source {name!r}. Available: {', '.join(self.available_beta_sources())}"
+                f"No RPFR source {name!r}. Available: {', '.join(self.available_rpfr_sources())}"
             )
-        if name == self.state.beta_source:
+        if name == self.state.rpfr_source:
             return
         if name != DATASET_SOURCE:
             self.models.get(name)  # load it now, so a broken file fails here
-        self.state.beta_source = name
+        self.state.rpfr_source = name
         state = self.state
         if state.mol_a is not None:
             state.mol_a = self.fetch(state.mol_a.key)
@@ -278,20 +279,20 @@ class ExplorerController:
         was trained on the split saved beside it. On dataset values, answered
         from that saved split alone.
         """
-        source = self.state.beta_source
+        source = self.state.rpfr_source
         return self.models.split_of(key, None if source == DATASET_SOURCE else source)
 
     def fetch(self, key: str) -> LoadedMolecule:
-        """Read molecule *key* from the active dataset under the current β source.
+        """Read molecule *key* from the active dataset under the current RPFR source.
 
         Under a model, the clumping and mass-law arrays are dropped rather than
         passed through: they are the dataset's, no model predicts them, and
-        showing them beside predicted β would mix two sources on one screen.
+        showing them beside predicted RPFR would mix two sources on one screen.
         """
         provider = self.provider
         molecule = provider.get_molecule_by_key(key)
         arrays = provider.load_arrays_by_key(key)
-        source = self.state.beta_source
+        source = self.state.rpfr_source
         if source != DATASET_SOURCE:
             molecule = self.models.apply(molecule, source)
             arrays = MoleculeArrays()
@@ -299,13 +300,17 @@ class ExplorerController:
 
     def _missing_array_note(self, what: str) -> str:
         """Why a derived panel is empty: the dataset lacks it, or a model is shown."""
-        if self.state.beta_source != DATASET_SOURCE:
+        if self.state.rpfr_source != DATASET_SOURCE:
             return f"Models predict RPFR only, not {what}. Switch RPFR to the dataset to see it."
         return f"This dataset stores no {what} values."
 
-    def beta_source_note(self) -> str:
-        """One sentence saying where the β on screen come from, under a model."""
-        source = self.state.beta_source
+    available_beta_sources = renamed_method("available_beta_sources", "available_rpfr_sources")
+    use_beta_source = renamed_method("use_beta_source", "use_rpfr_source")
+    beta_source_note = renamed_method("beta_source_note", "rpfr_source_note")
+
+    def rpfr_source_note(self) -> str:
+        """One sentence saying where the RPFRs on screen come from, under a model."""
+        source = self.state.rpfr_source
         if source == DATASET_SOURCE:
             return ""
         info = self.models.infos().get(source)
@@ -500,20 +505,20 @@ class ExplorerController:
     def build_request(self) -> AnalysisRequest:
         """Turn the current state into an analysis request."""
         state = self.state
-        if state.kind == AnalysisKind.BETA:
+        if state.kind == AnalysisKind.RPFR:
             return AnalysisRequest(
-                kind=AnalysisKind.BETA,
+                kind=AnalysisKind.RPFR,
                 temperature=state.temperature,
                 reference=None,
                 element=state.element,
-                beta_method=state.beta_method,
+                rpfr_method=state.rpfr_method,
             )
         return AnalysisRequest(
             kind=state.kind,
             temperature=state.temperature,
             reference=self._reference_for(state.reference_mode),
             element=state.element,
-            beta_method=state.beta_method,
+            rpfr_method=state.rpfr_method,
         )
 
     def _request_for_slot_b(self) -> tuple[AnalysisRequest, str]:
@@ -523,22 +528,22 @@ class ExplorerController:
         The in-molecule element mean and the dataset standard both qualify. An
         anchor site in A does not, and when B *is* the reference there is
         nothing left to reference it against — so those two fall back to stored
-        beta rather than putting a differently-defined number under the same
+        RPFR rather than putting a differently-defined number under the same
         colour scale.
         """
         state = self.state
         note = ""
         kind = state.kind
 
-        if kind != AnalysisKind.BETA:
+        if kind != AnalysisKind.RPFR:
             if state.reference_mode == "mol_b":
-                kind = AnalysisKind.BETA
+                kind = AnalysisKind.RPFR
                 note = (
                     f"Showing RPFR, not {quantity_symbol(state.kind.value)}: "
                     "this molecule is the reference."
                 )
             elif state.reference_mode == "self":
-                kind = AnalysisKind.BETA
+                kind = AnalysisKind.RPFR
                 note = (
                     f"Showing RPFR, not {quantity_symbol(state.kind.value)}: "
                     "the reference site is in the other molecule."
@@ -550,20 +555,20 @@ class ExplorerController:
                     f"compare the two."
                 )
 
-        reference = None if kind == AnalysisKind.BETA else self._reference_for(state.reference_mode)
+        reference = None if kind == AnalysisKind.RPFR else self._reference_for(state.reference_mode)
         request = AnalysisRequest(
             kind=kind,
             temperature=state.temperature,
             reference=reference,
             element=state.element,
-            beta_method=state.beta_method,
+            rpfr_method=state.rpfr_method,
         )
         return request, note
 
     def _reference_for(self, mode: ReferenceMode):
         if mode == "standard":
             return StandardReference(
-                beta_by_element=dict(self.state.standard_overrides), stats=self.stats
+                rpfr_by_element=dict(self.state.standard_overrides), stats=self.stats
             )
         if mode == "mol_b":
             if self.state.mol_b is None:
@@ -585,7 +590,7 @@ class ExplorerController:
         return run_molecule_analysis(loaded.molecule, self.build_request(), arrays=loaded.arrays)
 
     def temperature_note(self, temperature: float | None = None) -> str:
-        """Whether β at *temperature* is read or fitted, and how.
+        """Whether RPFR at *temperature* is read or fitted, and how.
 
         The single wording for this, used by the provenance line, the notebook
         warning and the download page. Each had its own, three of them
@@ -599,18 +604,18 @@ class ExplorerController:
             return f"{t:g} K is a stored temperature."
         return (
             f"{t:g} K is not a stored temperature, so RPFR is fitted with "
-            f"{describe_fit(self.state.beta_method)}."
+            f"{describe_fit(self.state.rpfr_method)}."
         )
 
     def warnings(self) -> tuple[str, ...]:
         """Caveats that apply to the current settings.
 
-        Currently the off-grid temperature case: beta at such a temperature is
+        Currently the off-grid temperature case: RPFR at such a temperature is
         fitted, not read from the file, and the user should know.
         """
         messages: list[str] = []
-        if self.state.beta_source != DATASET_SOURCE:
-            messages.append(self.beta_source_note())
+        if self.state.rpfr_source != DATASET_SOURCE:
+            messages.append(self.rpfr_source_note())
         if not self.state.temperature_is_on_grid(self.temperatures):
             messages.append(self.temperature_note())
         return tuple(messages)
@@ -758,8 +763,8 @@ class ExplorerController:
 
         def strength(site: Any) -> float:
             try:
-                value = site.beta_at(
-                    self.state.temperature, warn=False, method=self.state.beta_method
+                value = site.rpfr_at(
+                    self.state.temperature, warn=False, method=self.state.rpfr_method
                 )
             except (ValueError, TypeError):
                 return 0.0
@@ -788,7 +793,7 @@ class ExplorerController:
         them for every molecule regardless of what is on screen.
 
         Clumping and mass law exist only on the stored grid -- neither has an
-        interpolation model, unlike beta -- so an off-grid temperature makes
+        interpolation model, unlike RPFR -- so an off-grid temperature makes
         them *unavailable* rather than approximate, and this says so instead of
         raising. An error would read as a bug; a typed-in temperature is normal.
         """
@@ -806,17 +811,17 @@ class ExplorerController:
             site = by_index.get(idx)
             return f"{site.element}{idx}" if site is not None else str(idx)
 
-        # --- beta against temperature -----------------------------------
+        # --- RPFR against temperature -----------------------------------
         curves = []
         for idx in indices:
             site = by_index.get(idx)
             if site is None:
                 continue
             temps = [float(t) for t in site.temperatures]
-            betas = [float(b) for b in site.beta]
-            points = sorted(zip(temps, betas, strict=False))
+            rpfrs = [float(b) for b in site.rpfr]
+            points = sorted(zip(temps, rpfrs, strict=False))
             try:
-                dense_t, dense_b = beta_curve(temps, betas, method=self.state.beta_method)
+                dense_t, dense_b = rpfr_curve(temps, rpfrs, method=self.state.rpfr_method)
             except ValueError:
                 dense_t, dense_b = [], []
             curves.append(
@@ -838,10 +843,10 @@ class ExplorerController:
             "temperature": float(self.state.temperature),
             "on_grid": on_grid,
             "nearest_grid": self._nearest_grid_temperatures(),
-            "beta": {
+            "rpfr": {
                 "sites": curves,
                 "scale": "log",
-                "method": self.state.beta_method,
+                "method": self.state.rpfr_method,
             },
         }
 
@@ -946,8 +951,8 @@ class ExplorerController:
         for i in range(n):
             row: list[float | None] = []
             for j in range(n):
-                # pair_values holds the ratio beta_ij / (beta_i * beta_j): the
-                # doubly substituted isotopologue's beta against the product of
+                # pair_values holds the ratio rpfr_ij / (rpfr_i * rpfr_j): the
+                # doubly substituted isotopologue's RPFR against the product of
                 # the two singly substituted ones. Reported as the clumped
                 # isotope Delta in per mil, 1000 ln of that ratio -- signed,
                 # zero for no excess, and a size a reader can hold in their
@@ -1020,7 +1025,7 @@ class ExplorerController:
         """What is loaded, for the line beside the dataset picker.
 
         It used to read ``dataset=qm9s | A=100506 (n=18, QC=pass) | B=(none) |
-        beta @ 298.15 K`` -- a debug dump, repeating the dataset the picker
+        rpfr @ 298.15 K`` -- a debug dump, repeating the dataset the picker
         already shows and the quantity the controls already show. Now it names
         the molecule and nothing the rest of the header says for it.
         """

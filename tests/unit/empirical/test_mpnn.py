@@ -416,7 +416,7 @@ def test_an_element_without_a_head_gets_nan(trained, synthetic_h5_path):
     assert np.isfinite(pred[1:]).all()
 
 
-def test_mpnn_appears_in_the_beta_menu(trained, synthetic_h5_path):
+def test_mpnn_appears_in_the_rpfr_menu(trained, synthetic_h5_path):
     pytest.importorskip("rdkit")
     from rpfr_visualizer.io.providers import HDF5Provider
     from rpfr_visualizer.viz.explorer import ExplorerController
@@ -425,9 +425,9 @@ def test_mpnn_appears_in_the_beta_menu(trained, synthetic_h5_path):
     controller = ExplorerController(
         HDF5Provider(synthetic_h5_path), max_stats_molecules=2, models_dir=path.parent
     )
-    assert "mpnn" in controller.available_beta_sources()
+    assert "mpnn" in controller.available_rpfr_sources()
     controller.load(split.test[0])
-    controller.use_beta_source("mpnn")
+    controller.use_rpfr_source("mpnn")
     assert controller.state.mol_a is not None
     assert controller.state.mol_a.molecule.source == "model:mpnn"
 

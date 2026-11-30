@@ -20,10 +20,10 @@ def test_get_molecule(synthetic_h5_path):
     assert mol.sites[0].source == "dft"
 
 
-def test_beta_at_temperature(synthetic_h5_path):
+def test_rpfr_at_temperature(synthetic_h5_path):
     ds = QM9sDataset(synthetic_h5_path)
     mol = ds.get_molecule(1)
-    assert mol.sites[0].beta_at(300.0) == 1.12
+    assert mol.sites[0].rpfr_at(300.0) == 1.12
 
 
 def test_iteration(synthetic_h5_path):

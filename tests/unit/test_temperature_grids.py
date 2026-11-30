@@ -34,7 +34,7 @@ def test_levels_on_the_v26_grid():
 
 
 def test_coarse_spacing_is_even_in_ln_t():
-    """Ratio spacing keeps the low end, where β moves fastest, well sampled."""
+    """Ratio spacing keeps the low end, where RPFR moves fastest, well sampled."""
     coarse = np.array(sorted(grid_temperatures(V26, "coarse")))
     ratios = np.log(coarse[1:] / coarse[:-1])
     plain = [r for t, r in zip(coarse[1:], ratios, strict=True) if t not in ANCHOR_TEMPERATURES]
@@ -43,7 +43,7 @@ def test_coarse_spacing_is_even_in_ln_t():
 
 
 def test_columns_keep_the_stored_order():
-    """Indices into the file's own order, so they can index β arrays directly."""
+    """Indices into the file's own order, so they can index RPFR arrays directly."""
     cols = grid_columns(V26, "coarse")
     assert list(cols) == sorted(cols)
     assert tuple(V26[i] for i in cols) == grid_temperatures(V26, "coarse")
@@ -58,7 +58,7 @@ def test_an_unknown_level_is_refused():
 def test_expansion_is_exact_at_source_points_and_close_between():
     """A smooth curve in 1/T is recovered to within half a percent from 16 of 72 points.
 
-    (Real β does far better -- see the module docstring for the measured error.)
+    (Real RPFR does far better -- see the module docstring for the measured error.)
     """
     temps = np.array(V26)
     y = np.stack([3e6 / temps**2 + 4e3 / temps, 1e6 / temps**2])  # (2 sites, 72)

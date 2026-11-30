@@ -15,7 +15,7 @@
  * — which any author rule carrying an id or a class outranks. `section#setup`
  * and `.field` both did, so setting .hidden left the element on screen: the app
  * rendered the setup panel, the explorer and the dataset view stacked together,
- * and showed the reference controls for β, which needs no reference.
+ * and showed the reference controls for RPFR, which needs no reference.
  *
  * !important is the right tool here rather than a smell: the attribute is the
  * app's single switch for visibility, so it has to outrank the layout rules by
@@ -112,7 +112,7 @@ code { font: 12.5px/1.4 var(--mono); }
   border-bottom: 1px solid var(--border);
 }
 .bar .chip { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-/* The β-source chip follows the dataset chip rather than splitting the space. */
+/* The RPFR-source chip follows the dataset chip rather than splitting the space. */
 .bar .chip + .chip { margin-left: 0; }
 .bar .chip > span { white-space: nowrap; }
 .bar .chip select { max-width: 26ch; }

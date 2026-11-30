@@ -164,7 +164,7 @@ def train_model(
         {
             "label": cls.label,
             "temperatures": list(table.temperatures),
-            "target": "1000 ln beta (per mil)",
+            "target": "1000 ln RPFR (per mil)",
             "split": {
                 "fingerprint": split.fingerprint,
                 "seed": split.seed,
@@ -192,7 +192,7 @@ def predict_sites(
     *,
     graphs: GraphTable | None = None,
 ) -> np.ndarray:
-    """*model*'s ``1000 ln β`` for *rows* of *sites*, whatever table it reads.
+    """*model*'s ``1000 ln RPFR`` for *rows* of *sites*, whatever table it reads.
 
     A graph model is run on the molecules of *rows* in *graphs* (which must
     hold them) and its atoms are matched to the site rows by molecule key and

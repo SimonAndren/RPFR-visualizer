@@ -49,12 +49,12 @@ def test_loads_into_slots(controller: ExplorerController) -> None:
         controller.load(keys[0], slot="c")
 
 
-def test_beta_needs_no_reference(controller: ExplorerController) -> None:
+def test_rpfr_needs_no_reference(controller: ExplorerController) -> None:
     controller.load(controller.provider.list_keys()[0])
-    controller.state.kind = AnalysisKind.BETA
+    controller.state.kind = AnalysisKind.RPFR
     controller.state.reference_mode = "standard"
     request = controller.build_request()
-    assert request.reference is None  # beta is absolute regardless of mode
+    assert request.reference is None  # RPFR is absolute regardless of mode
 
 
 @pytest.mark.parametrize(
@@ -146,7 +146,7 @@ def test_element_mean_warns_that_two_molecules_are_not_comparable(
 
 
 @pytest.mark.parametrize("mode", ["self", "mol_b"])
-def test_slot_b_falls_back_to_beta_and_says_why(controller: ExplorerController, mode: str) -> None:
+def test_slot_b_falls_back_to_rpfr_and_says_why(controller: ExplorerController, mode: str) -> None:
     """A reference that depends on A cannot be applied to B.
 
     Silently showing a differently-defined number under the same colour scale
@@ -160,20 +160,20 @@ def test_slot_b_falls_back_to_beta_and_says_why(controller: ExplorerController, 
     controller.state.reference_mode = mode  # type: ignore[assignment]
 
     payload = controller.render_payload()
-    assert payload.kind_b == AnalysisKind.BETA
+    assert payload.kind_b == AnalysisKind.RPFR
     # ...and names what it replaced, so the substitution is never silent.
     assert "Showing RPFR, not ε" in payload.note_b
-    assert payload.label_b.startswith(f"{controller.dataset}:{keys[1]} [beta]")
+    assert payload.label_b.startswith(f"{controller.dataset}:{keys[1]} [rpfr]")
 
 
-def test_beta_needs_no_slot_b_caveat(controller: ExplorerController) -> None:
+def test_rpfr_needs_no_slot_b_caveat(controller: ExplorerController) -> None:
     keys = controller.provider.list_keys()
     controller.load(keys[0])
     controller.load(keys[1], slot="b")
-    controller.state.kind = AnalysisKind.BETA
+    controller.state.kind = AnalysisKind.RPFR
 
     payload = controller.render_payload()
-    assert payload.kind_b == AnalysisKind.BETA
+    assert payload.kind_b == AnalysisKind.RPFR
     assert payload.note_b == ""
 
 
@@ -197,9 +197,9 @@ def test_display_grid_is_sorted_but_stored_order_is_not(
     """Pickers show ascending temperatures; the stored order stays untouched.
 
     The stored grid appends the chemistry temperatures after the sweep, so it
-    ends ``420, 273.15, 298.15``. That order is positionally coupled to the beta
+    ends ``420, 273.15, 298.15``. That order is positionally coupled to the rpfr
     arrays via ``grid_index()``, so sorting it in place would silently return
-    the wrong beta for every temperature.
+    the wrong RPFR for every temperature.
     """
     stored = controller.temperatures
     assert stored != tuple(sorted(stored)), "fixture no longer exercises an unsorted grid"
@@ -479,7 +479,7 @@ def test_the_temperature_note_names_the_fit_actually_in_use(
     """It said "a fit ... over the 15 stored points" whatever the fit was --
     still describing a global polynomial after the default became local."""
     controller.load(controller.provider.list_keys()[0])
-    controller.state.beta_method = method
+    controller.state.rpfr_method = method
     controller.state.temperature = 210.0
     note = controller.temperature_note()
     assert "not a stored temperature" in note
@@ -492,14 +492,14 @@ def test_a_stored_temperature_says_it_is_read(controller: ExplorerController) ->
 
 
 def test_the_header_line_is_not_a_debug_dump(controller: ExplorerController) -> None:
-    """It read "dataset=qm9s | A=1 (n=5, QC=pass) | B=(none) | beta @ 298.15 K",
+    """It read "dataset=qm9s | A=1 (n=5, QC=pass) | B=(none) | rpfr @ 298.15 K",
     repeating what the picker and the controls already show."""
     assert controller.status_summary() == ""
     key = controller.provider.list_keys()[0]
     controller.load(key)
     status = controller.status_summary()
     assert status.startswith(key)
-    for leftover in ("dataset=", "A=", "B=", "(none)", "beta @", "QC="):
+    for leftover in ("dataset=", "A=", "B=", "(none)", "rpfr @", "QC="):
         assert leftover not in status
 
 

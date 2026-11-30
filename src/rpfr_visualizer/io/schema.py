@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from rpfr_visualizer._deprecated import renamed_fields, renamed_method
+
 SCHEMA_VERSION = "2.0"
 
 # Canonical temperature grid (13 values). Matches file root attr ``temperatures_K``.
@@ -77,10 +79,11 @@ DEFAULT_SOURCE = "dft"
 # Elements present in QM9s-RPFR (no S, P in this dataset).
 VALID_ELEMENTS = frozenset({"H", "C", "N", "O"})
 
-# Heavy elements for beta sanity checks (beta should be >= 1 for heavy isotopes).
+# Heavy elements for RPFR sanity checks (RPFR should be >= 1 for heavy isotopes).
 HEAVY_ELEMENTS = frozenset({"C", "N", "O"})
 
 
+@renamed_fields({"beta": "rpfr", "beta_sigma": "rpfr_sigma"})
 @dataclass(frozen=True)
 class SiteRecord:
     """In-memory representation of a singly substituted isotopologue site."""
@@ -88,7 +91,7 @@ class SiteRecord:
     molecule_id: int
     atom_index: int
     element: str
-    beta: tuple[float, ...]
+    rpfr: tuple[float, ...]
     temperatures: tuple[float, ...] = TEMPERATURES_K
     local_smiles: tuple[str, ...] = field(default_factory=tuple)
     source: str = DEFAULT_SOURCE
@@ -98,50 +101,52 @@ class SiteRecord:
     atom_hybridization: str | None = None
     bond_order: list[str] | None = None
     coordinates: tuple[float, float, float] | None = None
-    #: Under a model: σ of the predicted ``1000 ln β`` (‰) at each temperature,
+    #: Under a model: σ of the predicted ``1000 ln RPFR`` (‰) at each temperature,
     #: the validation RMSE for sites of this element and match radius. None for
     #: dataset values.
-    beta_sigma: tuple[float, ...] | None = None
+    rpfr_sigma: tuple[float, ...] | None = None
     #: Under a model: the widest local-environment radius seen in training
     #: (0-5), or -1 without descriptors. None for dataset values.
     match_radius: int | None = None
 
-    def beta_at(
+    def rpfr_at(
         self,
         temperature: float,
         *,
         warn: bool = True,
         method: str | None = None,
     ) -> float:
-        """Return beta at *temperature*.
+        """Return RPFR at *temperature*.
 
         Exact grid temperatures return the stored value whatever *method* is.
-        Off-grid temperatures interpolate ``ln(β)`` against ``1/T``; *method*
+        Off-grid temperatures interpolate ``ln(RPFR)`` against ``1/T``; *method*
         names which interpolant, defaulting to the local quadratic (see
         :mod:`rpfr_visualizer.analysis.temperature` for what the choice costs).
         """
-        from rpfr_visualizer.analysis.temperature import beta_at_temperature
+        from rpfr_visualizer.analysis.temperature import rpfr_at_temperature
 
-        return beta_at_temperature(
+        return rpfr_at_temperature(
             self.temperatures,
-            self.beta,
+            self.rpfr,
             temperature,
             warn=warn,
             method=method,
         )
 
+    beta_at = renamed_method("beta_at", "rpfr_at")
+
     def sigma_at(self, temperature: float) -> float | None:
-        """σ of the predicted ``1000 ln β`` (‰) at *temperature*, or None.
+        """σ of the predicted ``1000 ln RPFR`` (‰) at *temperature*, or None.
 
         Linear in T between grid points: σ varies smoothly along the grid, and
         it is an error bar, not a value to fit.
         """
-        if not self.beta_sigma:
+        if not self.rpfr_sigma:
             return None
         import numpy as np
 
         temps = np.asarray(self.temperatures, dtype=float)
-        sigma = np.asarray(self.beta_sigma, dtype=float)
+        sigma = np.asarray(self.rpfr_sigma, dtype=float)
         order = np.argsort(temps)
         value = float(np.interp(temperature, temps[order], sigma[order]))
         return value if np.isfinite(value) else None
@@ -152,7 +157,7 @@ class SiteRecord:
             "molecule_id": self.molecule_id,
             "atom_index": self.atom_index,
             "element": self.element,
-            "beta": list(self.beta),
+            "rpfr": list(self.rpfr),
             "temperatures": list(self.temperatures),
             "local_smiles": list(self.local_smiles),
             "source": self.source,
@@ -188,7 +193,7 @@ class MoleculeRecord:
     #: that relaxed into something the SMILES no longer describes. The molecule
     #: is flagged, never dropped, and it keeps its SMILES, so anything drawing
     #: a structure from that SMILES draws a different molecule from the one the
-    #: beta values were computed on.
+    #: RPFR values were computed on.
     geometry_match: bool = True
     max_tr_rot_abs: float | None = None
     source: str = DEFAULT_SOURCE
@@ -198,9 +203,11 @@ class MoleculeRecord:
         """Count non-hydrogen atoms."""
         return sum(1 for site in self.sites if site.element != "H")
 
-    def beta_at(self, atom_index: int, temperature: float) -> float:
-        """Return beta for a site at a given temperature."""
-        return self.sites[atom_index].beta_at(temperature)
+    def rpfr_at(self, atom_index: int, temperature: float) -> float:
+        """Return RPFR for a site at a given temperature."""
+        return self.sites[atom_index].rpfr_at(temperature)
+
+    beta_at = renamed_method("beta_at", "rpfr_at")
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize molecule metadata (excluding full site payloads)."""

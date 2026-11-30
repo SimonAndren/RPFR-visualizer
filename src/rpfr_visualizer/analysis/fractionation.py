@@ -1,4 +1,4 @@
-"""Fractionation factor calculations from RPFR beta values."""
+"""Fractionation factor calculations from RPFR values."""
 
 from __future__ import annotations
 
@@ -14,11 +14,11 @@ from rpfr_visualizer.analysis.reference import ReferenceFrame
 from rpfr_visualizer.io.loader import Molecule
 
 
-def alpha(beta_target: float, beta_ref: float) -> float:
-    """Compute fractionation factor alpha = beta_target / beta_ref."""
-    if beta_ref == 0:
+def alpha(rpfr_target: float, rpfr_ref: float) -> float:
+    """Compute fractionation factor alpha = rpfr_target / rpfr_ref."""
+    if rpfr_ref == 0:
         raise ValueError("Reference RPFR must be non-zero")
-    return beta_target / beta_ref
+    return rpfr_target / rpfr_ref
 
 
 def epsilon_per_mil(alpha_value: float) -> float:
@@ -44,11 +44,11 @@ def compute_fractionation(
 ) -> MoleculeAnalysisResult:
     """Compute per-site fractionation relative to a reference frame.
 
-    *method* names the off-grid β interpolant and is used for both the target
+    *method* names the off-grid RPFR interpolant and is used for both the target
     site and its reference, so α is a ratio of two comparable numbers.
     """
-    if kind == AnalysisKind.BETA:
-        return _beta_result(molecule, temperature=temperature, element=element, method=method)
+    if kind == AnalysisKind.RPFR:
+        return _rpfr_result(molecule, temperature=temperature, element=element, method=method)
     if reference is None:
         raise ValueError(f"Reference frame required for {kind.value}")
 
@@ -56,15 +56,15 @@ def compute_fractionation(
     for site in molecule.sites:
         if element is not None and site.element != element:
             continue
-        beta_target = site.beta_at(temperature, method=method)
-        beta_ref = reference.resolve_beta(
+        rpfr_target = site.rpfr_at(temperature, method=method)
+        rpfr_ref = reference.resolve_rpfr(
             target_molecule=molecule,
             target_atom_index=site.atom_index,
             element=site.element,
             temperature=temperature,
             method=method,
         )
-        if beta_ref is None:
+        if rpfr_ref is None:
             sites.append(
                 SiteAnalysisResult(
                     atom_index=site.atom_index,
@@ -75,7 +75,7 @@ def compute_fractionation(
             )
             continue
 
-        alpha_val = alpha(beta_target, beta_ref)
+        alpha_val = alpha(rpfr_target, rpfr_ref)
         if kind == AnalysisKind.ALPHA:
             value: float | None = alpha_val
         elif kind == AnalysisKind.EPSILON:
@@ -90,7 +90,7 @@ def compute_fractionation(
                 atom_index=site.atom_index,
                 element=site.element,
                 value=value,
-                reference_value=beta_ref,
+                reference_value=rpfr_ref,
             )
         )
 
@@ -105,7 +105,7 @@ def compute_fractionation(
 def run_analysis(molecule: Molecule, request: AnalysisRequest) -> MoleculeAnalysisResult:
     """Dispatch an :class:`AnalysisRequest` to the appropriate calculator."""
     if request.kind in {
-        AnalysisKind.BETA,
+        AnalysisKind.RPFR,
         AnalysisKind.ALPHA,
         AnalysisKind.EPSILON,
         AnalysisKind.LN_ALPHA,
@@ -116,12 +116,12 @@ def run_analysis(molecule: Molecule, request: AnalysisRequest) -> MoleculeAnalys
             temperature=request.temperature,
             reference=request.reference,
             element=request.element,
-            method=request.beta_method,
+            method=request.rpfr_method,
         )
     raise ValueError(f"Use clumping or mass-law modules for {request.kind.value}")
 
 
-def _beta_result(
+def _rpfr_result(
     molecule: Molecule,
     *,
     temperature: float,
@@ -136,12 +136,12 @@ def _beta_result(
             SiteAnalysisResult(
                 atom_index=site.atom_index,
                 element=site.element,
-                value=site.beta_at(temperature, method=method),
+                value=site.rpfr_at(temperature, method=method),
             )
         )
     return MoleculeAnalysisResult(
         molecule_id=molecule.molecule_id,
-        kind=AnalysisKind.BETA,
+        kind=AnalysisKind.RPFR,
         temperature=temperature,
         sites=sites,
     )

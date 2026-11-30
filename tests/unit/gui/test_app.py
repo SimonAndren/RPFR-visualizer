@@ -252,7 +252,7 @@ def test_download_csv_is_one_row_per_site(indexed_session: ExplorerSession) -> N
     keys = indexed_session.controller.provider.list_keys()
     assert call(indexed_session, "POST", "/api/load", body={"key": keys[0]})[0] == 200
     assert (
-        call(indexed_session, "POST", "/api/state", body={"element": "", "kind": "beta"})[0] == 200
+        call(indexed_session, "POST", "/api/state", body={"element": "", "kind": "rpfr"})[0] == 200
     )
 
     response = dispatch(indexed_session, "GET", "/api/download.csv", "scope=molecule")
@@ -267,8 +267,8 @@ def test_download_csv_is_one_row_per_site(indexed_session: ExplorerSession) -> N
     assert len(lines) > 1
 
 
-def test_the_csv_records_which_fit_produced_its_beta(indexed_session: ExplorerSession) -> None:
-    """The beta column depends on a sidebar setting, so the file must say which.
+def test_the_csv_records_which_fit_produced_its_rpfr(indexed_session: ExplorerSession) -> None:
+    """The RPFR column depends on a sidebar setting, so the file must say which.
 
     Two exports of the same query at the same temperature can hold different
     numbers. Without this column there is nothing in the file to explain why.
@@ -280,12 +280,12 @@ def test_the_csv_records_which_fit_produced_its_beta(indexed_session: ExplorerSe
     assert call(indexed_session, "POST", "/api/state", body={"element": ""})[0] == 200
 
     def column(temperature: float, method: str) -> list[tuple[str, str]]:
-        body = {"temperature": temperature, "beta_method": method}
+        body = {"temperature": temperature, "rpfr_method": method}
         assert call(indexed_session, "POST", "/api/state", body=body)[0] == 200
         response = dispatch(indexed_session, "GET", "/api/download.csv", "scope=molecule")
         rows = list(_csv.DictReader(csv_text(response).splitlines()))
         assert rows
-        return [(row["beta_method"], row["beta"]) for row in rows]
+        return [(row["rpfr_method"], row["rpfr"]) for row in rows]
 
     off_poly = column(305.0, "poly5")
     off_spline = column(305.0, "pchip")
@@ -392,9 +392,9 @@ def test_the_csv_can_cover_several_temperatures(indexed_session: ExplorerSession
     # 250 K is not stored; the other two are. Each row says which it was.
     by_temperature = {row["temperature_K"]: row for row in many}
     assert by_temperature["250"]["on_grid"] == "false"
-    assert by_temperature["250"]["beta_method"]
+    assert by_temperature["250"]["rpfr_method"]
     assert by_temperature["298.15"]["on_grid"] == "true"
-    assert by_temperature["298.15"]["beta_method"] == ""
+    assert by_temperature["298.15"]["rpfr_method"] == ""
 
 
 def test_the_download_preview_counts_rows_across_the_temperatures(
@@ -839,7 +839,7 @@ def test_derived_needs_a_molecule(indexed_session: ExplorerSession) -> None:
     assert "Load molecule" in payload["message"]
 
 
-def test_derived_reports_beta_curves_and_the_clumping_matrix(
+def test_derived_reports_rpfr_curves_and_the_clumping_matrix(
     indexed_session: ExplorerSession,
 ) -> None:
     keys = indexed_session.controller.provider.list_keys()
@@ -850,7 +850,7 @@ def test_derived_reports_beta_curves_and_the_clumping_matrix(
     assert status == 200
     assert payload["available"] is True
     assert payload["on_grid"] is True
-    series = payload["beta"]["sites"]
+    series = payload["rpfr"]["sites"]
     assert series
     for s in series:
         # Stored points and the fitted curve are separate: the markers are read
@@ -867,7 +867,7 @@ def test_derived_off_grid_is_unavailable_not_an_error(
 ) -> None:
     """Typing an arbitrary temperature is normal use. Clumping and mass law have
     no interpolation model, so they go unavailable -- but a 400 would read as a
-    bug rather than as an answer, and beta must still draw."""
+    bug rather than as an answer, and RPFR must still draw."""
     keys = indexed_session.controller.provider.list_keys()
     assert call(indexed_session, "POST", "/api/load", body={"key": keys[0]})[0] == 200
     assert call(indexed_session, "POST", "/api/state", body={"temperature": 305.0})[0] == 200
@@ -879,7 +879,7 @@ def test_derived_off_grid_is_unavailable_not_an_error(
     assert payload["clumping"]["available"] is False
     assert payload["nearest_grid"], "the user needs somewhere to go"
     assert all(t in payload["nearest_grid"] for t in payload["nearest_grid"])
-    assert payload["beta"]["sites"], "beta interpolates and must still be drawn"
+    assert payload["rpfr"]["sites"], "rpfr interpolates and must still be drawn"
 
 
 def test_a_clumping_pair_can_be_highlighted(indexed_session: ExplorerSession) -> None:
@@ -910,7 +910,7 @@ def test_clumping_aggregation_is_validated(indexed_session: ExplorerSession) -> 
 
 
 def test_clumping_is_reported_in_per_mil(indexed_session: ExplorerSession) -> None:
-    """The clumped-isotope Δ: 1000 ln(beta_ij / beta_i beta_j), in per mil.
+    """The clumped-isotope Δ: 1000 ln(rpfr_ij / rpfr_i rpfr_j), in per mil.
 
     Reporting the raw ratio put every value at ~1.0, which is not an excess
     scale at all.
@@ -974,4 +974,4 @@ def test_the_download_page_uses_the_explore_wording(indexed_session: ExplorerSes
     assert call(indexed_session, "POST", "/api/state", body=body)[0] == 200
     _status, preview = call(indexed_session, "GET", "/api/download", query="scope=molecule")
     assert "1 stored, 1 fitted" in preview["temperature_note"]
-    assert "beta_method column" in preview["temperature_note"]
+    assert "rpfr_method column" in preview["temperature_note"]

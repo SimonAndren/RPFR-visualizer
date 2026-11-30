@@ -23,17 +23,17 @@ def dataset_stats(
     dataset:
         Loaded QM9sDataset instance.
     temperature:
-        Temperature in Kelvin for beta summaries.
+        Temperature in Kelvin for RPFR summaries.
 
     Returns
     -------
     dict
         Summary statistics including molecule/site counts, element breakdown,
-        heavy-atom size distribution, beta ranges, and QC pass rate.
+        heavy-atom size distribution, rpfr ranges, and QC pass rate.
     """
     element_counts: dict[str, int] = {}
     heavy_atom_counts: list[int] = []
-    beta_by_element: dict[str, list[float]] = {}
+    rpfr_by_element: dict[str, list[float]] = {}
     qc_pass_count = 0
     n_sites = 0
 
@@ -45,14 +45,14 @@ def dataset_stats(
 
         for site in mol.sites:
             element_counts[site.element] = element_counts.get(site.element, 0) + 1
-            beta_val = site.beta_at(temperature)
-            beta_by_element.setdefault(site.element, []).append(beta_val)
+            rpfr_val = site.rpfr_at(temperature)
+            rpfr_by_element.setdefault(site.element, []).append(rpfr_val)
 
     n_molecules = len(dataset)
-    beta_ranges = {}
-    for element, values in beta_by_element.items():
+    rpfr_ranges = {}
+    for element, values in rpfr_by_element.items():
         arr = np.array(values)
-        beta_ranges[element] = {
+        rpfr_ranges[element] = {
             "min": float(arr.min()),
             "max": float(arr.max()),
             "mean": float(arr.mean()),
@@ -80,8 +80,8 @@ def dataset_stats(
             "std": float(heavy_arr.std()),
         },
         "heavy_atom_size_distribution": size_distribution,
-        "beta_at_temperature": temperature,
-        "beta_ranges_by_element": beta_ranges,
+        "rpfr_at_temperature": temperature,
+        "rpfr_ranges_by_element": rpfr_ranges,
         "temperatures_K": list(dataset.temperatures),
         "source": dataset.source,
     }

@@ -1,4 +1,4 @@
-"""Error statistics for per-site ``1000 ln β`` predictions.
+"""Error statistics for per-site ``1000 ln RPFR`` predictions.
 
 Errors are summarised by their second moment. For residuals ``e = pred - true``
 the mean squared error splits as ``MSE = bias² + variance``, and the headline
@@ -51,7 +51,7 @@ def site_metrics(
     """Score predictions per element.
 
     Args:
-        y_true: Reference ``1000 ln β``, ``(n_sites, n_temperatures)``.
+        y_true: Reference ``1000 ln RPFR``, ``(n_sites, n_temperatures)``.
         y_pred: Predictions of the same shape; NaN where the model had no answer.
         elements: Element symbol per site.
         temperatures: The grid the columns refer to.

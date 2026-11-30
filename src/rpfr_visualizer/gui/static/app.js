@@ -170,10 +170,10 @@ function applyState(next) {
     ? `${grid.length} temperatures from ${fmtTick(Math.min(...grid))} to ${fmtTick(Math.max(...grid))} K`
     : 'every stored temperature';
   // Only offered once a model has been trained: a menu with one entry is noise.
-  const sources = next.beta_sources || [];
+  const sources = next.rpfr_sources || [];
   $('source-chip').hidden = sources.length < 2;
-  fillSelect($('beta-source'), sources.map((s) => ({ value: s.value, label: s.label })),
-    next.beta_source);
+  fillSelect($('rpfr-source'), sources.map((s) => ({ value: s.value, label: s.label })),
+    next.rpfr_source);
   const split = next.slots.a && next.slots.a.split;
   $('split-badge').hidden = !split;
   $('split-badge').textContent = split ? SPLIT_LABELS[split] : '';
@@ -189,7 +189,7 @@ function applyState(next) {
     next.reference_modes.map((r) => ({ value: r.value, label: r.label })), settings.reference_mode);
 
   // Absent, not disabled: a disabled control asks "why can't I click this?",
-  // an absent one asks nothing. Beta needs no reference at all.
+  // an absent one asks nothing. RPFR needs no reference at all.
   $('reference-field').hidden = !next.needs_reference;
   $('anchor-field').hidden = !(next.needs_reference && settings.reference_mode === 'self');
   fillSelect($('anchor'),
@@ -218,9 +218,9 @@ function applyState(next) {
   // nothing else, so it appears only when the temperature is between them.
   // Absent rather than disabled: a disabled control asks "why can't I click
   // this?", an absent one asks nothing.
-  fillSelect($('beta_method'),
-    next.beta_methods.map((m) => ({ value: m.value, label: m.label })), settings.beta_method);
-  $('beta-method-field').hidden = next.on_grid;
+  fillSelect($('rpfr_method'),
+    next.rpfr_methods.map((m) => ({ value: m.value, label: m.label })), settings.rpfr_method);
+  $('rpfr-method-field').hidden = next.on_grid;
   $('top_n').value = String(settings.top_n);
   $('dataset-count').textContent = next.status || '';
 
@@ -721,15 +721,15 @@ function unavailable(box, message, nearest) {
   }
 }
 
-function renderBeta(panel, payload) {
-  const sites = payload.beta.sites;
+function renderRpfr(panel, payload) {
+  const sites = payload.rpfr.sites;
   // The count comes from the data, not the text: it was "thirteen" until
   // schema 2.2 added 460 K and 500 K, and a caption that states the grid size
   // goes stale the next time the grid changes.
   const stored = (state?.temperatures || []).length;
   const box = derivedSection('RPFR against temperature',
     `Markers: the ${stored || ''} stored values. Line: `
-    + `${methodLabel(payload.beta.method)} fit of ln RPFR against 1/T. Log scale.`);
+    + `${methodLabel(payload.rpfr.method)} fit of ln RPFR against 1/T. Log scale.`);
   if (!sites.length) {
     box.appendChild(el('p', 'No sites to draw at this element lock.', 'muted small'));
     panel.appendChild(box);
@@ -865,7 +865,7 @@ async function loadDerived() {
     'muted small');
   panel.appendChild(header);
 
-  renderBeta(panel, payload);
+  renderRpfr(panel, payload);
   renderMassLaw(panel, payload);
   renderClumping(panel, payload);
 }
@@ -873,7 +873,7 @@ async function loadDerived() {
 // The chart is the one place the choice of interpolant is visible, so name it
 // there rather than making the reader remember what the sidebar says.
 function methodLabel(value) {
-  const found = (state?.beta_methods || []).find((m) => m.value === value);
+  const found = (state?.rpfr_methods || []).find((m) => m.value === value);
   return found ? found.label.toLowerCase() : 'the default fit';
 }
 
@@ -1334,11 +1334,11 @@ function wire() {
   };
   $('show_hydrogens').onchange = (e) => setState({ show_hydrogens: e.target.checked });
   $('show_labels').onchange = (e) => setState({ show_labels: e.target.checked });
-  $('beta_method').onchange = (e) => setState({ beta_method: e.target.value });
+  $('rpfr_method').onchange = (e) => setState({ rpfr_method: e.target.value });
   $('temperature_grid').onchange = (e) => setState({ temperature_grid: e.target.value });
   $('top_n').onchange = (e) => setState({ top_n: Number(e.target.value) });
 
-  $('beta-source').onchange = async (event) => {
+  $('rpfr-source').onchange = async (event) => {
     try {
       applyState(await api('POST', '/api/source', { name: event.target.value }));
       await render();

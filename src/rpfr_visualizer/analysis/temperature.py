@@ -1,13 +1,13 @@
-"""Temperature-grid lookup and off-grid beta interpolation.
+"""Temperature-grid lookup and off-grid RPFR interpolation.
 
-A stored temperature is read. Anything else interpolates ``ln β`` against
-``1/T``. Measured on 9,011 schema 2.2 sites, in per mil of 1000 ln β:
+A stored temperature is read. Anything else interpolates ``ln RPFR`` against
+``1/T``. Measured on 9,011 schema 2.2 sites, in per mil of 1000 ln RPFR:
 
 ``local2`` (the default)
     A quadratic fitted to the four stored points around the temperature --
     two below, two above, shifted inward at the ends of the grid. Typical
     error 0.3 per mil, worst 5% 9 per mil, and it never overshoots. A quadratic
-    in 1/T carries the 1/T² term that dominates ln β as temperature rises, and
+    in 1/T carries the 1/T² term that dominates ln RPFR as temperature rises, and
     a local window follows curvature a single global quadratic cannot: the
     global one is about 30 times worse.
 
@@ -19,13 +19,13 @@ A stored temperature is read. Anything else interpolates ``ln β`` against
 ``poly2`` ... ``poly5``
     Least-squares polynomial over the whole grid. Degree 5 was the default
     until 0.5.0; it overshoots below 60 K in every site measured, returning a
-    β that rises with temperature. Lower degrees do not overshoot but miss the
+    RPFR that rises with temperature. Lower degrees do not overshoot but miss the
     stored points by several per mil.
 
 No method can be *accurate* between 20 K and 60 K, where nothing is stored.
 Prefer the stored grid below 60 K.
 
-Exact grid temperatures return the stored β under every method.
+Exact grid temperatures return the stored RPFR under every method.
 """
 
 from __future__ import annotations
@@ -36,6 +36,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
+
+from rpfr_visualizer._deprecated import module_getattr, renamed_function
 
 #: Fallback validity window, for a caller with no grid to hand.
 #:
@@ -49,7 +51,7 @@ POLY_DEGREE = 5
 _GRID_TOL = 1e-6
 
 #: Lowest and highest polynomial degree offered. Degree 1 is straight-line
-#: ln β vs 1/T, which no real site follows; above 5 the fit starts chasing
+#: ln RPFR vs 1/T, which no real site follows; above 5 the fit starts chasing
 #: noise between the closely spaced 273.15 / 298.15 / 300 points.
 MIN_POLY_DEGREE = 2
 MAX_POLY_DEGREE = 5
@@ -57,7 +59,7 @@ MAX_POLY_DEGREE = 5
 #: The method used when a caller does not name one.
 #:
 #: Degree 5 was the default until 0.5.0, and it is the only offered method
-#: that overshoots below 60 K -- in every site measured it returns a β that
+#: that overshoots below 60 K -- in every site measured it returns an RPFR that
 #: rises with temperature there, which is unphysical. The local quadratic is
 #: physical everywhere, accurate to about a third of a per mil, and a
 #: second-degree polynomial -- the method the accompanying paper describes.
@@ -65,7 +67,7 @@ MAX_POLY_DEGREE = 5
 DEFAULT_METHOD = "local2"
 
 #: Offered methods as ``(name, label)``, in picker order. Measured on v2.2
-#: (leave-one-out, per mil of 1000 ln β, median/worst): local2 0.3/9,
+#: (leave-one-out, per mil of 1000 ln RPFR, median/worst): local2 0.3/9,
 #: pchip 0.1/1.7, poly5 1.0/171 (overshoots below 60 K), poly4 3.6/75,
 #: poly3 5.7/49, poly2 7.7/52.
 INTERPOLATION_METHODS: tuple[tuple[str, str], ...] = (
@@ -79,7 +81,7 @@ INTERPOLATION_METHODS: tuple[tuple[str, str], ...] = (
 
 
 def describe_fit(method: str | None = None) -> str:
-    """How an off-grid β is obtained, as the end of a sentence.
+    """How an off-grid RPFR is obtained, as the end of a sentence.
 
     One phrase, used by every message that says a value was fitted -- the
     provenance line, the notebook warning, the download page -- so they cannot
@@ -94,8 +96,8 @@ def describe_fit(method: str | None = None) -> str:
 
 
 @dataclass(frozen=True)
-class BetaAtResult:
-    """Beta evaluated at a temperature, with interpolation metadata."""
+class RpfrAtResult:
+    """RPFR evaluated at a temperature, with interpolation metadata."""
 
     value: float
     interpolated: bool
@@ -154,7 +156,7 @@ def _pchip_slopes(x: np.ndarray, y: np.ndarray) -> np.ndarray:
 
     A plain cubic spline picks slopes for smoothness and may overshoot between
     points. These slopes are capped so each segment stays monotone, which is
-    what keeps β from turning back on itself in the 20–60 K gap.
+    what keeps RPFR from turning back on itself in the 20–60 K gap.
     """
     h = np.diff(x)
     d = np.diff(y) / h
@@ -213,7 +215,7 @@ LOCAL_DEGREE = 2
 
 
 def _local_quadratic_evaluator(
-    temperatures: np.ndarray, log_betas: np.ndarray
+    temperatures: np.ndarray, log_rpfrs: np.ndarray
 ) -> Callable[[np.ndarray], np.ndarray]:
     """A quadratic in 1/T through the four stored points around each target.
 
@@ -233,7 +235,7 @@ def _local_quadratic_evaluator(
     """
     order = np.argsort(temperatures)
     grid = np.asarray(temperatures, dtype=float)[order]
-    y = np.asarray(log_betas, dtype=float)[order]
+    y = np.asarray(log_rpfrs, dtype=float)[order]
     n = int(grid.size)
     width = min(LOCAL_WINDOW, n)
     degree = min(LOCAL_DEGREE, width - 1)
@@ -255,12 +257,12 @@ def _local_quadratic_evaluator(
     return evaluate
 
 
-def _fit_ln_beta(
+def _fit_ln_rpfr(
     temperatures: np.ndarray,
-    betas: np.ndarray,
+    rpfrs: np.ndarray,
     method: str | None = None,
 ) -> Callable[[np.ndarray], np.ndarray]:
-    """Fit ln(β) against 1/T and return a callable evaluating it at 1/T.
+    """Fit ln(RPFR) against 1/T and return a callable evaluating it at 1/T.
 
     The callable takes *reciprocal* temperature, matching the space the fit
     lives in, so a caller drawing a curve converts once rather than per point.
@@ -270,14 +272,14 @@ def _fit_ln_beta(
         raise ValueError("Need at least two temperature points to interpolate RPFR")
     if np.any(temperatures <= 0):
         raise ValueError("Temperatures must be positive Kelvin")
-    if np.any(betas <= 0):
+    if np.any(rpfrs <= 0):
         raise ValueError("RPFR values must be positive for ln RPFR interpolation")
 
     family, degree = parse_method(method)
     # Sort by 1/T, not by T. The grid is stored out of order (273.15 and
     # 298.15 are appended), and the spline needs ascending knots.
     x = 1.0 / temperatures
-    y = np.log(betas)
+    y = np.log(rpfrs)
     order = np.argsort(x)
     x, y = x[order], y[order]
 
@@ -288,40 +290,40 @@ def _fit_ln_beta(
     return _pchip_evaluator(x, y)
 
 
-def _fit_ln_beta_poly(temperatures: np.ndarray, betas: np.ndarray) -> np.poly1d:
-    """Fit ln(β) vs 1/T with degree min(POLY_DEGREE, n-1).
+def _fit_ln_rpfr_poly(temperatures: np.ndarray, rpfrs: np.ndarray) -> np.poly1d:
+    """Fit ln(RPFR) vs 1/T with degree min(POLY_DEGREE, n-1).
 
     Retained for callers that want the coefficients themselves rather than an
-    opaque evaluator; :func:`_fit_ln_beta` is what the interpolators use.
+    opaque evaluator; :func:`_fit_ln_rpfr` is what the interpolators use.
     """
     if temperatures.size < 2:
         raise ValueError("Need at least two temperature points to interpolate RPFR")
     if np.any(temperatures <= 0):
         raise ValueError("Temperatures must be positive Kelvin")
-    if np.any(betas <= 0):
+    if np.any(rpfrs <= 0):
         raise ValueError("RPFR values must be positive for ln RPFR interpolation")
 
     x = 1.0 / temperatures
-    y = np.log(betas)
+    y = np.log(rpfrs)
     return np.poly1d(np.polyfit(x, y, min(POLY_DEGREE, int(temperatures.size) - 1)))
 
 
-def interpolate_beta(
+def interpolate_rpfr(
     temperatures: tuple[float, ...] | list[float] | np.ndarray,
-    betas: tuple[float, ...] | list[float] | np.ndarray,
+    rpfrs: tuple[float, ...] | list[float] | np.ndarray,
     temperature: float,
     *,
     warn: bool = True,
     method: str | None = None,
-) -> BetaAtResult:
-    """Return β at *temperature*, interpolating off-grid via ln(β) vs 1/T.
+) -> RpfrAtResult:
+    """Return RPFR at *temperature*, interpolating off-grid via ln(RPFR) vs 1/T.
 
     Parameters
     ----------
     temperatures:
         Grid temperatures in Kelvin.
-    betas:
-        Beta values aligned with *temperatures*.
+    rpfrs:
+        RPFR values aligned with *temperatures*.
     temperature:
         Requested temperature in Kelvin.
     warn:
@@ -333,9 +335,11 @@ def interpolate_beta(
         return the stored value.
     """
     temps = np.asarray(temperatures, dtype=np.float64)
-    vals = np.asarray(betas, dtype=np.float64)
+    vals = np.asarray(rpfrs, dtype=np.float64)
     if temps.shape != vals.shape:
-        raise ValueError(f"temperatures and betas length mismatch: {temps.shape} vs {vals.shape}")
+        raise ValueError(
+            f"temperatures and RPFR values length mismatch: {temps.shape} vs {vals.shape}"
+        )
     if temps.size == 0:
         raise ValueError("Empty temperature grid")
 
@@ -356,41 +360,41 @@ def interpolate_beta(
         )
 
     if idx is not None:
-        return BetaAtResult(
+        return RpfrAtResult(
             value=float(vals[idx]),
             interpolated=False,
             out_of_range=out_of_range,
             method=name,
         )
 
-    evaluate = _fit_ln_beta(temps, vals, name)
-    ln_beta = float(np.atleast_1d(evaluate(np.atleast_1d(1.0 / temperature)))[0])
-    return BetaAtResult(
-        value=float(math.exp(ln_beta)),
+    evaluate = _fit_ln_rpfr(temps, vals, name)
+    ln_rpfr = float(np.atleast_1d(evaluate(np.atleast_1d(1.0 / temperature)))[0])
+    return RpfrAtResult(
+        value=float(math.exp(ln_rpfr)),
         interpolated=True,
         out_of_range=out_of_range,
         method=name,
     )
 
 
-def beta_curve(
+def rpfr_curve(
     temperatures: tuple[float, ...] | list[float] | np.ndarray,
-    betas: tuple[float, ...] | list[float] | np.ndarray,
+    rpfrs: tuple[float, ...] | list[float] | np.ndarray,
     *,
     num: int = 160,
     t_min: float | None = None,
     t_max: float | None = None,
     method: str | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Evaluate the ln β vs 1/T fit across a dense temperature range.
+    """Evaluate the ln RPFR vs 1/T fit across a dense temperature range.
 
-    :func:`interpolate_beta` answers one temperature and refits every time,
+    :func:`interpolate_rpfr` answers one temperature and refits every time,
     which is the wrong shape for drawing a curve. This fits once and evaluates
     across *num* points, so a plot costs one fit rather than one per pixel.
 
     Args:
         temperatures: The stored grid, in any order.
-        betas: Stored β, aligned with *temperatures*.
+        rpfrs: Stored RPFR, aligned with *temperatures*.
         num: How many points to evaluate.
         t_min: Low end, defaulting to the lowest stored temperature.
         t_max: High end, defaulting to the highest.
@@ -398,18 +402,18 @@ def beta_curve(
             :data:`DEFAULT_METHOD`.
 
     Returns:
-        ``(temperatures, betas)``, both ascending in temperature.
+        ``(temperatures, rpfrs)``, both ascending in temperature.
 
     Raises:
         ValueError: If the inputs disagree in length, hold values the
             logarithm cannot take, or name a method that does not exist.
     """
     temps = np.asarray(temperatures, dtype=float)
-    vals = np.asarray(betas, dtype=float)
+    vals = np.asarray(rpfrs, dtype=float)
     if temps.shape != vals.shape:
-        raise ValueError("temperatures and betas must have the same length")
+        raise ValueError("temperatures and RPFR values must have the same length")
 
-    evaluate = _fit_ln_beta(temps, vals, method)
+    evaluate = _fit_ln_rpfr(temps, vals, method)
 
     low = float(t_min if t_min is not None else temps.min())
     high = float(t_max if t_max is not None else temps.max())
@@ -420,17 +424,25 @@ def beta_curve(
     return grid, np.exp(evaluate(1.0 / grid))
 
 
-def beta_at_temperature(
+def rpfr_at_temperature(
     temperatures: tuple[float, ...] | list[float] | np.ndarray,
-    betas: tuple[float, ...] | list[float] | np.ndarray,
+    rpfrs: tuple[float, ...] | list[float] | np.ndarray,
     temperature: float,
     *,
     warn: bool = True,
     method: str | None = None,
 ) -> float:
-    """Convenience wrapper returning only the beta value."""
-    return interpolate_beta(temperatures, betas, temperature, warn=warn, method=method).value
+    """Convenience wrapper returning only the RPFR value."""
+    return interpolate_rpfr(temperatures, rpfrs, temperature, warn=warn, method=method).value
 
+
+#: Deprecated β names, kept so existing scripts run; each warns once called.
+interpolate_beta = renamed_function("interpolate_beta", interpolate_rpfr, kwargs={"betas": "rpfrs"})
+beta_curve = renamed_function("beta_curve", rpfr_curve, kwargs={"betas": "rpfrs"})
+beta_at_temperature = renamed_function(
+    "beta_at_temperature", rpfr_at_temperature, kwargs={"betas": "rpfrs"}
+)
+__getattr__ = module_getattr(__name__, {"BetaAtResult": ("RpfrAtResult", RpfrAtResult)})
 
 __all__ = [
     "DEFAULT_METHOD",
@@ -440,11 +452,11 @@ __all__ = [
     "POLY_DEGREE",
     "T_MAX_K",
     "T_MIN_K",
-    "BetaAtResult",
-    "beta_at_temperature",
-    "beta_curve",
+    "RpfrAtResult",
+    "rpfr_at_temperature",
+    "rpfr_curve",
     "grid_index",
-    "interpolate_beta",
+    "interpolate_rpfr",
     "is_on_grid",
     "describe_fit",
     "parse_method",

@@ -59,7 +59,7 @@ def _site(mol: int, atom: int, element: str, envs: tuple[str, ...], y: float) ->
         molecule_id=mol,
         atom_index=atom,
         element=element,
-        beta=tuple(np.exp(np.full(3, y) / 1000.0)),
+        rpfr=tuple(np.exp(np.full(3, y) / 1000.0)),
         temperatures=TEMPS,
         local_smiles=envs,
         bond_order=["C-H"] if element == "C" else ["H-C"],
@@ -146,7 +146,7 @@ def test_evaluate_model_adds_sigma_scores_and_an_uncertainty_table(additive):
     swapped = apply_model(molecules[0], model, coverage)
     for site in swapped.sites:
         assert site.match_radius in range(0, 6)
-        assert site.beta_sigma is not None and len(site.beta_sigma) == 3
+        assert site.rpfr_sigma is not None and len(site.rpfr_sigma) == 3
         assert site.sigma_at(250.0) is not None
 
 
@@ -158,7 +158,7 @@ def test_apply_model_without_coverage_uses_the_element_sigma(additive):
     site = swapped.sites[0]
     assert site.match_radius is None
     expected = model.meta["uncertainty"]["cells"][site.element]["all"]["rmse"]
-    np.testing.assert_allclose(site.beta_sigma, expected)
+    np.testing.assert_allclose(site.rpfr_sigma, expected)
 
 
 def test_dataset_values_carry_no_sigma(additive):
@@ -226,8 +226,8 @@ def test_a_coarse_model_fits_fewer_temperatures_and_predicts_them_all(synthetic_
     dataset = QM9sDataset(synthetic_h5_path)
     molecule = dataset.get_molecule(int(split.test[0]))
     swapped = store.apply(molecule, "cluster_mean_coarse")
-    assert len(swapped.sites[0].beta) == len(stored)
-    assert all(np.isfinite(s.beta).all() for s in swapped.sites if s.element == "H")
+    assert len(swapped.sites[0].rpfr) == len(stored)
+    assert all(np.isfinite(s.rpfr).all() for s in swapped.sites if s.element == "H")
 
 
 def test_a_fine_model_keeps_its_plain_name(synthetic_h5_path, tmp_path):

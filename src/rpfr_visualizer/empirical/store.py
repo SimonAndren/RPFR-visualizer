@@ -1,8 +1,8 @@
-"""Find saved models, and swap a molecule's β for a model's prediction.
+"""Find saved models, and swap a molecule's RPFR for a model's prediction.
 
 A directory of model files (``data/models`` by default) is a
 :class:`ModelStore`. The explorer asks it for the available models and, when
-the user picks one, for a copy of each molecule whose β come from that model
+the user picks one, for a copy of each molecule whose RPFRs come from that model
 instead of the dataset. Everything else on the molecule -- structure, QC flags,
 descriptors -- is the dataset's, unchanged.
 """
@@ -43,9 +43,9 @@ def apply_model(
     model: EmpiricalModel,
     coverage: EnvironmentCoverage | None = None,
 ) -> MoleculeRecord:
-    """A copy of *molecule* whose site β are *model*'s predictions.
+    """A copy of *molecule* whose site RPFRs are *model*'s predictions.
 
-    Each site also gets its σ (``beta_sigma``) from the model's uncertainty
+    Each site also gets its σ (``rpfr_sigma``) from the model's uncertainty
     table. With *coverage* from the split the model was calibrated against,
     σ is looked up by element and match radius; otherwise by element alone.
 
@@ -60,7 +60,7 @@ def apply_model(
             f"Model {model.name!r} predicts on a {len(output)}-point grid; "
             f"this dataset stores {len(grid)}. Retrain it on this dataset's file."
         )
-    beta = from_target(model.to_output_grid(model.predict_molecule(molecule)))
+    rpfr = from_target(model.to_output_grid(model.predict_molecule(molecule)))
     tag = model_source_tag(model.name)
     table: dict[str, Any] = model.meta.get("uncertainty") or {}
     stratified = (
@@ -82,11 +82,11 @@ def apply_model(
     sites = [
         dataclasses.replace(
             site,
-            beta=tuple(float(v) for v in beta[i]),
+            rpfr=tuple(float(v) for v in rpfr[i]),
             source=tag,
-            beta_sigma=(
+            rpfr_sigma=(
                 tuple(float(v) for v in sigma[i])
-                if np.isfinite(sigma[i]).all() and np.isfinite(beta[i]).all()
+                if np.isfinite(sigma[i]).all() and np.isfinite(rpfr[i]).all()
                 else None
             ),
             match_radius=int(radii[i]) if radii is not None else None,
@@ -107,7 +107,7 @@ class ModelInfo:
     meta: dict[str, Any]
 
     def test_sigma(self) -> dict[str, float]:
-        """Test σ (RMSE) of ``1000 ln β`` at the reference temperature, per element."""
+        """Test σ (RMSE) of ``1000 ln RPFR`` at the reference temperature, per element."""
         return {
             element: float(entry["rmse_ref"])
             for element, entry in self.meta.get("test", {}).items()
@@ -202,7 +202,7 @@ class ModelStore:
         return self._coverage
 
     def apply(self, molecule: MoleculeRecord, name: str) -> MoleculeRecord:
-        """*molecule* with β (and σ) from the model *name*."""
+        """*molecule* with RPFR (and σ) from the model *name*."""
         return apply_model(molecule, self.get(name), self.coverage)
 
     @property

@@ -49,7 +49,7 @@ def test_writable_fields_track_the_dataclass() -> None:
     """
     expected = {f.name for f in fields(ExplorerState)} - {
         "dataset",
-        "beta_source",
+        "rpfr_source",
         "mol_a",
         "mol_b",
     }
@@ -73,7 +73,7 @@ def test_state_payload_never_leaks_a_molecule(session: ExplorerSession) -> None:
     slot = payload["slots"]["a"]
     assert set(slot) == {"dataset", "key", "label", "n_atoms", "smiles", "qc_pass", "split"}
     # A serialized Molecule would drag its per-site records along with it, and
-    # each site carries a beta vector over the whole temperature grid. Matched
+    # each site carries an RPFR vector over the whole temperature grid. Matched
     # as a JSON key rather than a bare substring, so an unrelated setting whose
     # name happens to end in "sites" does not read as a leak.
     blob = json.dumps(payload)
@@ -176,7 +176,7 @@ def test_quantities_the_view_cannot_draw_are_rejected() -> None:
     for kind in ("clumping", "mass_law"):
         with pytest.raises(ValueError, match="Cannot show"):
             coerce_setting("kind", kind)
-    with pytest.raises(ValueError, match="beta"):
+    with pytest.raises(ValueError, match="rpfr"):
         coerce_setting("kind", "nonsense")
 
 
@@ -189,7 +189,7 @@ def test_unknown_element_is_rejected() -> None:
     "method", ["poly5", "poly4", "poly3", "poly2", "pchip", "PCHIP", " poly3 "]
 )
 def test_an_offered_interpolation_method_is_accepted(method: str) -> None:
-    assert coerce_setting("beta_method", method) == method.strip().lower()
+    assert coerce_setting("rpfr_method", method) == method.strip().lower()
 
 
 @pytest.mark.parametrize("method", ["poly1", "poly6", "spline", "linear"])
@@ -197,12 +197,12 @@ def test_an_unoffered_interpolation_method_is_rejected(method: str) -> None:
     """The vocabulary lives in analysis.temperature; this only checks it is
     consulted, so the picker cannot offer something the fit cannot do."""
     with pytest.raises(ValueError, match="Unknown interpolation method"):
-        coerce_setting("beta_method", method)
+        coerce_setting("rpfr_method", method)
 
 
 @pytest.mark.parametrize("blank", ["", None])
 def test_a_blank_interpolation_method_falls_back_to_the_default(blank: str | None) -> None:
-    assert coerce_setting("beta_method", blank) == DEFAULT_METHOD
+    assert coerce_setting("rpfr_method", blank) == DEFAULT_METHOD
 
 
 def test_the_state_payload_offers_every_interpolation_method(session: ExplorerSession) -> None:
@@ -210,10 +210,10 @@ def test_the_state_payload_offers_every_interpolation_method(session: ExplorerSe
     with session.use() as controller:
         payload = state_payload(controller)
 
-    offered = payload["beta_methods"]
+    offered = payload["rpfr_methods"]
     assert [m["value"] for m in offered] == [v for v, _l in INTERPOLATION_METHODS]
     assert all(m["label"] for m in offered)
-    assert payload["settings"]["beta_method"] == DEFAULT_METHOD
+    assert payload["settings"]["rpfr_method"] == DEFAULT_METHOD
 
 
 # ------------------------------------------------------------------ hit payload
@@ -448,6 +448,6 @@ def test_epsilon_is_not_offered_per_site() -> None:
     from rpfr_visualizer.gui.payloads import QUANTITIES
 
     offered = [value for value, _label in QUANTITIES]
-    assert offered == ["beta", "alpha", "ln_alpha"]
+    assert offered == ["rpfr", "alpha", "ln_alpha"]
     with pytest.raises(ValueError, match="Cannot show"):
         coerce_setting("kind", "epsilon")

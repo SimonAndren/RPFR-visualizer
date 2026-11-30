@@ -92,7 +92,7 @@ def _predict_from_stats(table, rows, stats, mean, r_max: int, min_count: int) ->
 
 @register
 class ClusterMeanModel(SiteTableModel):
-    """Mean ``1000 ln β`` of training sites sharing a local environment."""
+    """Mean ``1000 ln RPFR`` of training sites sharing a local environment."""
 
     kind = "cluster_mean"
     label = "Cluster mean"

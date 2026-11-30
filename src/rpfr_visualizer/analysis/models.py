@@ -8,20 +8,32 @@ from typing import Any
 
 import numpy as np
 
+from rpfr_visualizer._deprecated import renamed_fields, warn_renamed
 from rpfr_visualizer.analysis.reference import ReferenceFrame
 
 
 class AnalysisKind(str, Enum):
     """Supported isotope analysis quantities."""
 
-    BETA = "beta"
+    RPFR = "rpfr"
     ALPHA = "alpha"
     EPSILON = "epsilon"
     LN_ALPHA = "ln_alpha"
     CLUMPING = "clumping"
     MASS_LAW = "mass_law"
+    #: Deprecated alias of :attr:`RPFR` (same member).
+    BETA = "rpfr"
+
+    @classmethod
+    def _missing_(cls, value: object) -> AnalysisKind | None:
+        # "beta" was the value before the rename to RPFR.
+        if value == "beta":
+            warn_renamed('AnalysisKind("beta")', 'AnalysisKind("rpfr")', stacklevel=5)
+            return cls.RPFR
+        return None
 
 
+@renamed_fields({"beta_method": "rpfr_method"})
 @dataclass(frozen=True)
 class AnalysisRequest:
     """Declarative description of an analysis to run."""
@@ -37,7 +49,7 @@ class AnalysisRequest:
     aggregation: str = "mean"
     #: Which interpolant answers an off-grid *temperature*; None is the
     #: package default. Ignored at a stored temperature, which is read.
-    beta_method: str | None = None
+    rpfr_method: str | None = None
 
 
 @dataclass

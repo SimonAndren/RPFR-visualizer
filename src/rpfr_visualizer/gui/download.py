@@ -48,26 +48,26 @@ CSV_COLUMNS: tuple[str, ...] = (
     "element",
     "temperature_K",
     "on_grid",
-    #: Which interpolant produced ``beta`` and ``reference_beta``. Empty at a
-    #: stored temperature, where nothing is fitted. Without this the beta
+    #: Which interpolant produced ``rpfr`` and ``reference_rpfr``. Empty at a
+    #: stored temperature, where nothing is fitted. Without this the RPFR
     #: column depends on a sidebar setting the file does not record, and two
     #: exports of "the same" query would differ with no way to tell why.
-    "beta_method",
+    "rpfr_method",
     "quantity",
     "value",
-    "beta",
-    "reference_beta",
+    "rpfr",
+    "reference_rpfr",
     "reference_mode",
     "local_smiles",
-    #: ``dft`` or ``model:<name>``: whether ``beta`` and ``value`` were read
+    #: ``dft`` or ``model:<name>``: whether ``rpfr`` and ``value`` were read
     #: from the file or predicted. Without it a model export and a dataset
     #: export are indistinguishable files.
-    "beta_source",
-    #: Under a model: σ of the predicted ``1000 ln β`` (‰) at this temperature,
+    "rpfr_source",
+    #: Under a model: σ of the predicted ``1000 ln RPFR`` (‰) at this temperature,
     #: the validation RMSE for this element and match radius. Empty for dft.
-    "beta_sigma_permil",
+    "rpfr_sigma_permil",
     #: Under a model: the widest local-environment radius (0-5) seen in
-    #: training, which *beta_sigma_permil* was looked up by.
+    #: training, which *rpfr_sigma_permil* was looked up by.
     "match_radius",
 )
 
@@ -174,8 +174,8 @@ def _temperature_note(controller: ExplorerController, wanted: Sequence[float]) -
     if not fitted:
         return "All of these are stored temperatures."
     return (
-        f"{stored} stored, {fitted} fitted with {describe_fit(controller.state.beta_method)} "
-        "(see the beta_method column)."
+        f"{stored} stored, {fitted} fitted with {describe_fit(controller.state.rpfr_method)} "
+        "(see the rpfr_method column)."
     )
 
 
@@ -369,19 +369,19 @@ def _row(
     """One row: one site at one temperature."""
     stored = sites_by_index.get(site.atom_index)
     local = ""
-    beta = ""
+    rpfr = ""
     sigma = ""
     radius = ""
     if stored is not None:
-        found = stored.sigma_at(temperature) if stored.beta_sigma else None
+        found = stored.sigma_at(temperature) if stored.rpfr_sigma else None
         sigma = _fmt(found) if found is not None else ""
         if stored.match_radius is not None and stored.match_radius >= 0:
             radius = str(int(stored.match_radius))
         local = next((fp for fp in stored.local_smiles if fp), "")
         try:
-            beta = _fmt(stored.beta_at(temperature, warn=False, method=state.beta_method))
+            rpfr = _fmt(stored.rpfr_at(temperature, warn=False, method=state.rpfr_method))
         except (ValueError, TypeError):
-            beta = ""
+            rpfr = ""
     return {
         "dataset": loaded.dataset,
         "molecule_key": loaded.key,
@@ -393,15 +393,15 @@ def _row(
         "element": site.element,
         "temperature_K": _fmt(temperature),
         "on_grid": _bool(on_grid),
-        "beta_method": "" if on_grid else state.beta_method,
+        "rpfr_method": "" if on_grid else state.rpfr_method,
         "quantity": state.kind.value,
         "value": _fmt(site.value),
-        "beta": beta,
-        "reference_beta": _fmt(site.reference_value),
+        "rpfr": rpfr,
+        "reference_rpfr": _fmt(site.reference_value),
         "reference_mode": (state.reference_mode if state.needs_reference() else ""),
         "local_smiles": local,
-        "beta_source": getattr(loaded.molecule, "source", "") or "dataset",
-        "beta_sigma_permil": sigma,
+        "rpfr_source": getattr(loaded.molecule, "source", "") or "dataset",
+        "rpfr_sigma_permil": sigma,
         "match_radius": radius,
     }
 

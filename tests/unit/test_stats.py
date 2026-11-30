@@ -12,7 +12,7 @@ def test_dataset_stats(synthetic_h5_path):
     assert stats["qc_pass_count"] == 3
     assert "C" in stats["element_counts"]
     assert "H" in stats["element_counts"]
-    assert stats["beta_at_temperature"] == 300.0
+    assert stats["rpfr_at_temperature"] == 300.0
 
 
 def test_stats_via_dataset_method(synthetic_h5_path):

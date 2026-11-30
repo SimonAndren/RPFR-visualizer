@@ -34,7 +34,7 @@ def test_rank_sites_orders_by_abs(synthetic_h5_path: Path) -> None:
         ("qm9s", "1", provider.get_molecule(1)),
         ("qm9s", "2", provider.get_molecule(2)),
     ]
-    request = request_from_preset("cold_beta")
+    request = request_from_preset("cold_rpfr")
     ranks = rank_sites(mols, request, top_n=10)
     assert ranks
     abs_values = [r.abs_value for r in ranks]
@@ -44,7 +44,7 @@ def test_rank_sites_orders_by_abs(synthetic_h5_path: Path) -> None:
 def test_rank_sites_element_filter(synthetic_h5_path: Path) -> None:
     provider = HDF5Provider(synthetic_h5_path)
     mols = [("qm9s", "1", provider.get_molecule(1))]
-    request = request_from_preset("cold_beta", element="C")
+    request = request_from_preset("cold_rpfr", element="C")
     ranks = rank_sites(mols, request, top_n=20, element="C")
     assert ranks
     assert all(r.element == "C" for r in ranks)
@@ -53,7 +53,7 @@ def test_rank_sites_element_filter(synthetic_h5_path: Path) -> None:
 def test_group_by_environment(synthetic_h5_path: Path) -> None:
     provider = HDF5Provider(synthetic_h5_path)
     mols = [("qm9s", "1", provider.get_molecule(1))]
-    request = request_from_preset("cold_beta")
+    request = request_from_preset("cold_rpfr")
     ranks = rank_sites(mols, request, top_n=50)
     groups = group_by_environment(ranks, shell=0)
     assert groups
@@ -62,5 +62,5 @@ def test_group_by_environment(synthetic_h5_path: Path) -> None:
 
 def test_presets_defined() -> None:
     assert "room_temp_epsilon" in CONDITION_PRESETS
-    assert "cold_beta" in CONDITION_PRESETS
+    assert "cold_rpfr" in CONDITION_PRESETS
     assert "vs_standard" in CONDITION_PRESETS

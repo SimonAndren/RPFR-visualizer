@@ -17,14 +17,14 @@ def test_enrichment_view_uses_stats_bounds(synthetic_h5_path: Path) -> None:
     provider = HDF5Provider(synthetic_h5_path)
     mol = provider.get_molecule(1)
     cache = ElementStatsCache.from_molecules([mol, provider.get_molecule(2)])
-    result = compute_fractionation(mol, kind=AnalysisKind.BETA, temperature=300.0)
+    result = compute_fractionation(mol, kind=AnalysisKind.RPFR, temperature=300.0)
     view = EnrichmentView.from_analysis(mol, result, stats=cache)
     element = next(s.element for s in mol.sites if s.element != "H")
     caption = view.range_caption_for(element)
     assert element in caption
     assert "5th–95th percentile" in caption
     vmin, vmax = view._fill_bounds(element, view._visible_indices(element))
-    expected = cache.quantity_range(element, 300.0, kind="beta")
+    expected = cache.quantity_range(element, 300.0, kind="rpfr")
     assert expected is not None
     assert (vmin, vmax) == expected
 
@@ -37,7 +37,7 @@ def test_caption_is_available_without_building_a_viewer(synthetic_h5_path: Path)
     """
     provider = HDF5Provider(synthetic_h5_path)
     mol = provider.get_molecule(1)
-    result = compute_fractionation(mol, kind=AnalysisKind.BETA, temperature=300.0)
+    result = compute_fractionation(mol, kind=AnalysisKind.RPFR, temperature=300.0)
     view = EnrichmentView.from_analysis(mol, result)
     element = next(s.element for s in mol.sites if s.element != "H")
 
@@ -50,7 +50,7 @@ def test_caption_is_available_without_building_a_viewer(synthetic_h5_path: Path)
 def test_caption_for_all_elements_joins_every_focus_element(synthetic_h5_path: Path) -> None:
     provider = HDF5Provider(synthetic_h5_path)
     mol = provider.get_molecule(1)
-    result = compute_fractionation(mol, kind=AnalysisKind.BETA, temperature=300.0)
+    result = compute_fractionation(mol, kind=AnalysisKind.RPFR, temperature=300.0)
     view = EnrichmentView.from_analysis(mol, result)
 
     caption = view.caption_for(None)
@@ -65,7 +65,7 @@ def test_caption_for_all_elements_joins_every_focus_element(synthetic_h5_path: P
 def test_caption_for_unrepresented_element_is_empty(synthetic_h5_path: Path) -> None:
     provider = HDF5Provider(synthetic_h5_path)
     mol = provider.get_molecule(1)
-    result = compute_fractionation(mol, kind=AnalysisKind.BETA, temperature=300.0)
+    result = compute_fractionation(mol, kind=AnalysisKind.RPFR, temperature=300.0)
     view = EnrichmentView.from_analysis(mol, result)
     assert "Xe" not in {s.element for s in mol.sites}
     assert view.caption_for("Xe") == ""
@@ -74,7 +74,7 @@ def test_caption_for_unrepresented_element_is_empty(synthetic_h5_path: Path) -> 
 def test_hide_hydrogens_filters_indices(synthetic_h5_path: Path) -> None:
     provider = HDF5Provider(synthetic_h5_path)
     mol = provider.get_molecule(1)
-    result = compute_fractionation(mol, kind=AnalysisKind.BETA, temperature=300.0)
+    result = compute_fractionation(mol, kind=AnalysisKind.RPFR, temperature=300.0)
     view = EnrichmentView.from_analysis(mol, result, show_hydrogens=False)
     indices = view._visible_indices(None)
     assert indices
@@ -95,7 +95,7 @@ def test_3d_labels_carry_the_value_as_well_as_the_identity(synthetic_h5_path: Pa
 
     provider = HDF5Provider(synthetic_h5_path)
     mol = provider.get_molecule(1)
-    result = compute_fractionation(mol, kind=AnalysisKind.BETA, temperature=300.0)
+    result = compute_fractionation(mol, kind=AnalysisKind.RPFR, temperature=300.0)
     view = EnrichmentView.from_analysis(mol, result)
 
     viewer = view.build_viewer(show_labels=True)
@@ -121,7 +121,7 @@ def test_a_3d_site_with_no_value_still_gets_its_name(synthetic_h5_path: Path) ->
 
     provider = HDF5Provider(synthetic_h5_path)
     mol = provider.get_molecule(1)
-    result = compute_fractionation(mol, kind=AnalysisKind.BETA, temperature=300.0)
+    result = compute_fractionation(mol, kind=AnalysisKind.RPFR, temperature=300.0)
     view = EnrichmentView.from_analysis(mol, result)
     view.values = np.full_like(view.values, np.nan)
 
@@ -139,7 +139,7 @@ def test_3d_labels_can_still_be_turned_off(synthetic_h5_path: Path) -> None:
 
     provider = HDF5Provider(synthetic_h5_path)
     mol = provider.get_molecule(1)
-    result = compute_fractionation(mol, kind=AnalysisKind.BETA, temperature=300.0)
+    result = compute_fractionation(mol, kind=AnalysisKind.RPFR, temperature=300.0)
     view = EnrichmentView.from_analysis(mol, result)
 
     viewer = view.build_viewer(show_labels=False)

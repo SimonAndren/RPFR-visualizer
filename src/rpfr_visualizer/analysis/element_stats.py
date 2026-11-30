@@ -1,9 +1,9 @@
 """Per-element dataset statistics for standards and color grounding.
 
-Computes p5 / p50 (median) / p95 of site β on the temperature grid, plus
-α and ε derived vs the median β (for grounding relative color scales).
+Computes p5 / p50 (median) / p95 of site RPFR on the temperature grid, plus
+α and ε derived vs the median RPFR (for grounding relative color scales).
 Off-grid temperatures interpolate each percentile curve in ``ln(y)`` vs
-``1/T`` with the same default fit β uses (for positive β/α curves; ε is
+``1/T`` with the same default fit RPFR uses (for positive RPFR/α curves; ε is
 interpolated linearly in 1/T because it can be negative).
 """
 
@@ -17,7 +17,8 @@ from pathlib import Path
 import h5py
 import numpy as np
 
-from rpfr_visualizer.analysis.temperature import T_MAX_K, T_MIN_K, beta_at_temperature
+from rpfr_visualizer._deprecated import renamed_fields, renamed_method, warn_renamed
+from rpfr_visualizer.analysis.temperature import T_MAX_K, T_MIN_K, rpfr_at_temperature
 from rpfr_visualizer.io.loader import Molecule, _molecule_keys, _temperatures_from_file
 from rpfr_visualizer.io.schema import TEMPERATURES_K
 
@@ -31,19 +32,23 @@ class ElementPercentiles:
     p95: float
 
 
+@renamed_fields({"beta": "rpfr"})
 @dataclass(frozen=True)
 class ElementQuantityStats:
-    """β plus α/ε-vs-median percentiles for one element across the grid."""
+    """RPFR plus α/ε-vs-median percentiles for one element across the grid."""
 
     element: str
     temperatures: tuple[float, ...]
-    beta: tuple[ElementPercentiles, ...]
+    rpfr: tuple[ElementPercentiles, ...]
     alpha_vs_median: tuple[ElementPercentiles, ...]
     epsilon_vs_median: tuple[ElementPercentiles, ...]
 
     def _series(self, kind: str) -> tuple[ElementPercentiles, ...]:
         if kind == "beta":
-            return self.beta
+            warn_renamed('kind="beta"', 'kind="rpfr"', stacklevel=4)
+            kind = "rpfr"
+        if kind == "rpfr":
+            return self.rpfr
         if kind == "alpha":
             return self.alpha_vs_median
         if kind == "epsilon":
@@ -60,9 +65,9 @@ class ElementQuantityStats:
     ) -> ElementPercentiles:
         """Return percentiles at *temperature* (grid lookup or interpolated).
 
-        *method* is passed through to the β interpolator so the colour scale
+        *method* is passed through to the RPFR interpolator so the colour scale
         is built the same way as the values it normalises. ε keeps its own
-        linear interpolation: it can be negative, so ln β vs 1/T does not
+        linear interpolation: it can be negative, so ln RPFR vs 1/T does not
         apply to it at all.
         """
         series = self._series(kind)
@@ -85,9 +90,9 @@ class ElementQuantityStats:
             )
 
         return ElementPercentiles(
-            p5=beta_at_temperature(temps, p5s, temperature, warn=warn, method=method),
-            p50=beta_at_temperature(temps, p50s, temperature, warn=warn, method=method),
-            p95=beta_at_temperature(temps, p95s, temperature, warn=warn, method=method),
+            p5=rpfr_at_temperature(temps, p5s, temperature, warn=warn, method=method),
+            p50=rpfr_at_temperature(temps, p50s, temperature, warn=warn, method=method),
+            p95=rpfr_at_temperature(temps, p95s, temperature, warn=warn, method=method),
         )
 
 
@@ -109,20 +114,20 @@ def _percentiles(values: np.ndarray) -> ElementPercentiles:
     return ElementPercentiles(p5=float(p5), p50=float(p50), p95=float(p95))
 
 
-def _build_from_beta_lists(
+def _build_from_rpfr_lists(
     temperatures: tuple[float, ...],
-    betas_by_element: dict[str, list[list[float]]],
+    rpfrs_by_element: dict[str, list[list[float]]],
 ) -> dict[str, ElementQuantityStats]:
-    """Build stats from per-element lists of beta vectors (one list per site)."""
+    """Build stats from per-element lists of RPFR vectors (one list per site)."""
     n_t = len(temperatures)
     out: dict[str, ElementQuantityStats] = {}
-    for element, site_betas in betas_by_element.items():
-        if not site_betas:
+    for element, site_rpfrs in rpfrs_by_element.items():
+        if not site_rpfrs:
             continue
-        arr = np.asarray(site_betas, dtype=np.float64)  # (n_sites, n_t)
+        arr = np.asarray(site_rpfrs, dtype=np.float64)  # (n_sites, n_t)
         if arr.ndim != 2 or arr.shape[1] != n_t:
             continue
-        beta_pct: list[ElementPercentiles] = []
+        rpfr_pct: list[ElementPercentiles] = []
         alpha_pct: list[ElementPercentiles] = []
         eps_pct: list[ElementPercentiles] = []
         for t_idx in range(n_t):
@@ -131,19 +136,19 @@ def _build_from_beta_lists(
             if col.size == 0:
                 continue
             b = _percentiles(col)
-            beta_pct.append(b)
+            rpfr_pct.append(b)
             alphas = col / b.p50
             a = _percentiles(alphas)
             alpha_pct.append(a)
             eps = 1000.0 * (alphas - 1.0)
             eps_pct.append(_percentiles(eps))
-        if len(beta_pct) != n_t:
+        if len(rpfr_pct) != n_t:
             # Skip elements that failed at some T
             continue
         out[element] = ElementQuantityStats(
             element=element,
             temperatures=temperatures,
-            beta=tuple(beta_pct),
+            rpfr=tuple(rpfr_pct),
             alpha_vs_median=tuple(alpha_pct),
             epsilon_vs_median=tuple(eps_pct),
         )
@@ -152,7 +157,7 @@ def _build_from_beta_lists(
 
 @dataclass(frozen=True)
 class ElementStatsCache:
-    """Dataset-level per-element β / α / ε percentile cache.
+    """Dataset-level per-element RPFR / α / ε percentile cache.
 
     Attributes:
         sampling: How the molecules were chosen: ``"all"``, or
@@ -171,7 +176,7 @@ class ElementStatsCache:
         """Return sorted element symbols present in the cache."""
         return tuple(sorted(self.by_element))
 
-    def median_beta(
+    def median_rpfr(
         self,
         element: str,
         temperature: float,
@@ -179,18 +184,20 @@ class ElementStatsCache:
         warn: bool = False,
         method: str | None = None,
     ) -> float | None:
-        """Return dataset median β(T) for *element*, or None if missing."""
+        """Return dataset median RPFR(T) for *element*, or None if missing."""
         stats = self.by_element.get(element)
         if stats is None:
             return None
-        return stats.at("beta", temperature, warn=warn, method=method).p50
+        return stats.at("rpfr", temperature, warn=warn, method=method).p50
+
+    median_beta = renamed_method("median_beta", "median_rpfr")
 
     def quantity_range(
         self,
         element: str,
         temperature: float,
         *,
-        kind: str = "beta",
+        kind: str = "rpfr",
         warn: bool = False,
         method: str | None = None,
     ) -> tuple[float, float] | None:
@@ -206,7 +213,7 @@ class ElementStatsCache:
         element: str,
         temperature: float,
         *,
-        kind: str = "beta",
+        kind: str = "rpfr",
         warn: bool = False,
         method: str | None = None,
     ) -> ElementPercentiles | None:
@@ -231,21 +238,21 @@ class ElementStatsCache:
         n_sites = 0
         for mol in molecules:
             for site in mol.sites:
-                if len(site.beta) != n_t:
-                    # Align via beta_at on the requested grid
+                if len(site.rpfr) != n_t:
+                    # Align via rpfr_at on the requested grid
                     try:
-                        vec = [site.beta_at(t, warn=False) for t in temps]
+                        vec = [site.rpfr_at(t, warn=False) for t in temps]
                     except (ValueError, IndexError):
                         continue
                 else:
                     # Reorder if site temperatures differ
                     if tuple(site.temperatures) == temps:
-                        vec = list(site.beta)
+                        vec = list(site.rpfr)
                     else:
-                        vec = [site.beta_at(t, warn=False) for t in temps]
+                        vec = [site.rpfr_at(t, warn=False) for t in temps]
                 buckets[site.element].append(vec)
                 n_sites += 1
-        by_element = _build_from_beta_lists(temps, buckets)
+        by_element = _build_from_rpfr_lists(temps, buckets)
         return cls(temperatures=temps, by_element=by_element, n_sites=n_sites, source=source)
 
     def to_dict(self) -> dict:
@@ -257,7 +264,7 @@ class ElementStatsCache:
             "sampling": self.sampling,
             "by_element": {
                 element: {
-                    "beta": [[p.p5, p.p50, p.p95] for p in stats.beta],
+                    "rpfr": [[p.p5, p.p50, p.p95] for p in stats.rpfr],
                     "alpha_vs_median": [[p.p5, p.p50, p.p95] for p in stats.alpha_vs_median],
                     "epsilon_vs_median": [[p.p5, p.p50, p.p95] for p in stats.epsilon_vs_median],
                 }
@@ -277,7 +284,8 @@ class ElementStatsCache:
             element: ElementQuantityStats(
                 element=element,
                 temperatures=temperatures,
-                beta=series(data["beta"]),
+                # Caches written before the rename to RPFR used "beta".
+                rpfr=series(data["rpfr"] if "rpfr" in data else data["beta"]),
                 alpha_vs_median=series(data["alpha_vs_median"]),
                 epsilon_vs_median=series(data["epsilon_vs_median"]),
             )
@@ -368,7 +376,7 @@ class ElementStatsCache:
                         continue
                     buckets[sym].append(row.tolist())
                     n_sites += 1
-        by_element = _build_from_beta_lists(temps, buckets)
+        by_element = _build_from_rpfr_lists(temps, buckets)
         return cls(
             temperatures=temps,
             by_element=by_element,
