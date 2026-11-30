@@ -77,9 +77,9 @@ adds points. Earlier grids:
 | `atom_hybridization` | (N,) | Hybridization label | — |
 | `bond_order` | (N,) | JSON bond-order strings | — |
 | `coordinates` | (N, 3) | Cartesian coordinates | Angstrom |
-| `rpfr_single` | (N, T) | SSI RPFR beta | dimensionless |
-| `mass_law` | (N, T) | Triple-O mass-law exponent λ = ln β₁₇ / ln β₁₈; NaN off oxygen | dimensionless |
-| `clumping` | (N, N, T) | Pairwise clumping factor C = βᵢⱼ / βᵢβⱼ; Δ = 1000 ln C in per mil; NaN diagonal | dimensionless |
+| `rpfr_single` | (N, T) | SSI RPFR | dimensionless |
+| `mass_law` | (N, T) | Triple-O mass-law exponent λ = ln RPFR₁₇ / ln RPFR₁₈; NaN off oxygen | dimensionless |
+| `clumping` | (N, N, T) | Pairwise clumping factor C = RPFRᵢⱼ / RPFRᵢ RPFRⱼ; Δ = 1000 ln C in per mil; NaN diagonal | dimensionless |
 | `local_smiles` | (N, 5) | Circular substructure fingerprints R1-R5 | — |
 | `topo_dist` | (N, N) | Topological distance matrix | — |
 | `all_frequencies` | (3N,) | All vibrational frequencies (skip spectrum) | cm^-1 |
@@ -125,8 +125,8 @@ Schema 2.2 also records `geometry_match`. It is shown as a warning on the 2D
 structure, and counts against the verdict through `rdkit_ok` when RDKit flagged
 it.
 
-Additionally, beta values are scanned for NaN/Inf and unphysical values
-(beta < 1 for C/N/O; beta <= 0 for H).
+Additionally, RPFR values are scanned for NaN/Inf and unphysical values
+(RPFR < 1 for C/N/O; RPFR <= 0 for H).
 
 ## Structured QC
 

@@ -1,10 +1,10 @@
 # Empirical models
 
-The explorer can show β predicted by a model trained on the dataset, in place of
-the DFT values stored in the file. Pick the source from **β from** in the
+The explorer can show RPFR predicted by a model trained on the dataset, in place of
+the DFT values stored in the file. Pick the source from **RPFR from** in the
 header. That control appears once at least one model has been trained.
 
-Every model predicts `1000 ln β` (in ‰) for each site at every stored
+Every model predicts `1000 ln RPFR` (in ‰) for each site at every stored
 temperature (72 for schema 2.6, 10–1000 K), with a σ saying how far to trust
 it. The models are separate for each element (H, C, N, O).
 
@@ -82,10 +82,10 @@ rpfr-visualizer models split --data data/raw/qm9s_v2.6_1pt.h5 --n-train 1000 --n
 
 ### Bond additivity (`bond_additivity`)
 
-A site's `1000 ln β` is an element baseline plus one increment for each bond
+A site's `1000 ln RPFR` is an element baseline plus one increment for each bond
 path leaving the site, fitted by ridge regression:
 
-    1000 ln β(site, T) = b_e(T) + Σ_p n_p · w_p(T)
+    1000 ln RPFR(site, T) = b_e(T) + Σ_p n_p · w_p(T)
 
 The paths come from `bond_order` (`C-H`, `C-C=O`, `C-N-C-H`, ...). Depth 1
 covers only the bonds the atom itself makes, which is classic bond additivity.
@@ -109,11 +109,11 @@ edges. An atom starts from its element, degree, hybridization, aromaticity and
 number of attached hydrogens. A bond carries its type and its length, read from
 the stored coordinates. Each round of message passing mixes every atom with its
 bonded neighbours. After the last round, an output head for the atom's element
-predicts `1000 ln β` at that network's temperature.
+predicts `1000 ln RPFR` at that network's temperature.
 
 Each temperature's network is trained, stopped early and selected on the
 validation molecules independently of the others. All of them are stored in
-one `mpnn.npz`, which appears once in the **β from** menu; a prediction stacks
+one `mpnn.npz`, which appears once in the **RPFR from** menu; a prediction stacks
 their outputs into one value per temperature. With `--joint`, a single network
 predicts every temperature at once instead.
 
@@ -170,7 +170,7 @@ pip install 'rpfr-visualizer[models]'     # or: uv sync --extra models
 ```
 
 Without torch, everything else works: the package, the explorer and the other
-models. An `mpnn.npz` file is then left out of the **β from** menu, and
+models. An `mpnn.npz` file is then left out of the **RPFR from** menu, and
 `models list` says why. Training uses CUDA or Apple's MPS when available and
 the CPU otherwise. `models train` takes options for the grid and the run:
 `--hidden`, `--layers`, `--lr`, `--max-epochs`, `--patience`, `--batch-size`
@@ -195,7 +195,7 @@ Scores are per element, because the elements live on different scales: an
 H-site σ of 20 ‰ is ordinary, and a C-site σ of 20 ‰ is not.
 
 Full QM9s v2.6: 100,000 train / 5,366 validation / 24,000 test molecules,
-432,230 test sites. Test σ of `1000 ln β` (‰):
+432,230 test sites. Test σ of `1000 ln RPFR` (‰):
 
 | Model | Element | 10 K | 100 K | 298 K | 500 K | 1000 K | bias at 298 K | MAE at 298 K | R² at 298 K |
 |---|---|---|---|---|---|---|---|---|---|
@@ -288,7 +288,7 @@ explorer can list:
 | medium | 29 | consecutive ones at least ~10 % apart |
 | coarse | 16 | at least ~28 % apart: 10, 20, 30, 40, 60, 80, 110, 150, 200, 273.15, 298.15, 390, 525, 675, 875, 1000 K |
 
-Spacing is even in ln T, so the low end, where β changes fastest, keeps its
+Spacing is even in ln T, so the low end, where RPFR changes fastest, keeps its
 points. 273.15 K, 298.15 K and both ends are always kept. Levels are derived
 from the file's own grid, so older files get their own, smaller levels.
 
@@ -309,9 +309,9 @@ scratch on an M1 Pro, roughly 4 h instead of 19 h. A coarse MPNN has not been tr
 
 ## What a model does not provide
 
-- **Clumping and mass-law.** Models predict β only. Under a model, the Derived
-  panel shows the β curve and says the other two are not predicted. It does not
-  show the dataset's values next to predicted β.
+- **Clumping and mass-law.** Models predict RPFR only. Under a model, the Derived
+  panel shows the RPFR curve and says the other two are not predicted. It does not
+  show the dataset's values next to predicted RPFR.
 - **Molecules without descriptors.** A molecule that lacks `bond_order` or
   `local_smiles` (a handful, where RDKit failed) gets no prediction. Its sites
   show as missing values rather than as a guess.

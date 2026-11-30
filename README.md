@@ -5,11 +5,11 @@
 [![Coverage](https://github.com/SimonAndren/RPFR-visualizer/actions/workflows/coverage.yml/badge.svg)](https://github.com/SimonAndren/RPFR-visualizer/actions/workflows/coverage.yml)
 
 A browser explorer for the **QM9s-RPFR** database: reduced partition function
-ratios (β) for every atom of the QM9s molecules, from DFT harmonic frequencies,
+ratios (RPFR) for every atom of the QM9s molecules, from DFT harmonic frequencies,
 at up to 72 temperatures from 10 to 1000 K (schema 2.6).
 
-Search by name, formula, SMILES or functional group. See β, α or 1000 ln α on
-the 3D structure and a 2D skeleton, rank sites, follow β with temperature,
+Search by name, formula, SMILES or functional group. See RPFR, α or 1000 ln α on
+the 3D structure and a 2D skeleton, rank sites, follow RPFR with temperature,
 inspect clumped-isotope Δ and the triple-oxygen mass law, check data quality,
 and download CSVs. Everything runs locally.
 
@@ -61,7 +61,7 @@ rpfr-visualizer gui --drive /path/to/Processed-Data --index data/cache/qm9s_rpfr
 |---|---|
 | [docs/gui.md](docs/gui.md) | The explorer: quantities, temperatures and fits, pictures, downloads |
 | [docs/explorer_tutorial.ipynb](docs/explorer_tutorial.ipynb) | A runnable tour of the Python API behind the app |
-| [docs/quickstart.ipynb](docs/quickstart.ipynb) | Load a file, read β, compute statistics |
+| [docs/quickstart.ipynb](docs/quickstart.ipynb) | Load a file, read RPFR, compute statistics |
 | [docs/models.md](docs/models.md) | Empirical models: the protocol, training, σ scores, uncertainty, temperature grids |
 | [docs/search.md](docs/search.md) | Query grammar and the search index |
 | [docs/schema.md](docs/schema.md) | HDF5 field reference (schema 2.6) |
@@ -80,7 +80,7 @@ mol = ds.get_molecule(ds.molecule_ids[0])
 print(mol.smiles, mol.sites[0].beta_at(298.15))
 ```
 
-Off-grid temperatures are fitted in ln β against 1/T, by default with a local
+Off-grid temperatures are fitted in ln RPFR against 1/T, by default with a local
 quadratic through the four nearest stored points.
 
 ---
