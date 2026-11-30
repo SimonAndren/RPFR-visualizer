@@ -727,22 +727,22 @@ function renderBeta(panel, payload) {
   // schema 2.2 added 460 K and 500 K, and a caption that states the grid size
   // goes stale the next time the grid changes.
   const stored = (state?.temperatures || []).length;
-  const box = derivedSection('β against temperature',
+  const box = derivedSection('RPFR against temperature',
     `Markers: the ${stored || ''} stored values. Line: `
-    + `${methodLabel(payload.beta.method)} fit of ln β against 1/T. Log scale.`);
+    + `${methodLabel(payload.beta.method)} fit of ln RPFR against 1/T. Log scale.`);
   if (!sites.length) {
     box.appendChild(el('p', 'No sites to draw at this element lock.', 'muted small'));
     panel.appendChild(box);
     return;
   }
-  const built = lineChart(sites, { log: true, yLabel: 'β (log)' });
+  const built = lineChart(sites, { log: true, yLabel: 'RPFR (log)' });
   if (built) {
     const wrap = el('div', null, 'chart-wrap');
     wrap.appendChild(built.svg);
     attachHover(wrap, built, sites, (v) => v.toPrecision(5));
     box.appendChild(wrap);
     box.appendChild(chartLegend(sites));
-    box.appendChild(chartTable(sites, 'β'));
+    box.appendChild(chartTable(sites, 'RPFR'));
   }
   panel.appendChild(box);
 }
@@ -788,7 +788,7 @@ function clumpingKeeps(isH, i, j) {
 function renderClumping(panel, payload) {
   const section = payload.clumping;
   const box = derivedSection('Clumping Δ',
-    'Δᵢⱼ = 1000 ln(βᵢⱼ / βᵢβⱼ), in per mil. Click a cell or row to highlight the pair.');
+    'Δᵢⱼ = 1000 ln(RPFRᵢⱼ / RPFRᵢ RPFRⱼ), in per mil. Click a cell or row to highlight the pair.');
   if (!section.available) {
     unavailable(box, section.message, payload.nearest_grid);
     panel.appendChild(box);
@@ -968,7 +968,7 @@ async function loadStatistics() {
 
     $('stats-temperatures').textContent = stats.temperatures.join('   ') + '  K';
     $('stats-sample-note').textContent =
-      `The opacity scale: β over ${stats.sampled_molecules} sampled molecules `
+      `The opacity scale: RPFR over ${stats.sampled_molecules} sampled molecules `
       + `from ${stats.dataset}, at ${stats.temperature} K.`;
 
     const elements = el('table');
@@ -1033,7 +1033,7 @@ async function loadDownloadPreview() {
     const element = preview.element
       ? ` · ${preview.element} sites only`
       : ' · every element';
-    const quantity = preview.quantity_symbol || preview.quantity || 'β';
+    const quantity = preview.quantity_symbol || preview.quantity || 'RPFR';
     // One temperature is named; a list is counted. Naming only the first of a
     // list would describe a file that holds more than it says.
     const spread = preview.temperatures || [];
