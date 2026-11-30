@@ -75,11 +75,11 @@ scale is fine:
 
 | Shown as | What it is |
 |---|---|
-| RPFR against temperature | the thirteen stored values as markers, plus the fit of ln RPFR against 1/T that off-grid temperatures are read from. Log scale: RPFR spans many orders of magnitude between 20 K and 420 K. The caption names which fit drew the line. |
-| mass-law exponent λ | the triple-oxygen exponent. Stored for **oxygen only** — every other atom is "not applicable" (NaN in schema 2.2, 0 before it) rather than "λ = 0" — and only at the stored temperatures. Drawn as markers with no line, because λ is not fitted between them. |
+| RPFR against temperature | the stored values as markers (72 in schema 2.6), plus the fit of ln RPFR against 1/T that off-grid temperatures are read from. Log scale: RPFR spans many orders of magnitude between 10 K and 1000 K. The caption names which fit drew the line. |
+| mass-law exponent ¹⁷/¹⁸κ | the triple-oxygen exponent of one compound, ¹⁷/¹⁸κ = ln RPFR(¹⁷O) / ln RPFR(¹⁸O), as in the papers (which keep λ for the two-compound law). Stored for **oxygen only** — every other atom is "not applicable" (NaN in schema 2.2, 0 before it) rather than "¹⁷/¹⁸κ = 0" — and only at the stored temperatures. Drawn as markers with no line, because ¹⁷/¹⁸κ is not fitted between them. |
 | clumping Δ | Δᵢⱼ = 1000 ln(RPFRᵢⱼ / RPFRᵢ RPFRⱼ) in per mil for every pair of atoms: how far the doubly substituted isotopologue's RPFR exceeds the product of the two singly substituted ones. Shown as a matrix on a diverging scale centred on zero, beside a table of the strongest pairs. The diagonal is not a pair and is left off the scale. Click a cell or a row to highlight that pair. |
 
-**Clumping and λ exist only at the stored temperatures.** Unlike RPFR they are
+**Clumping and ¹⁷/¹⁸κ exist only at the stored temperatures.** Unlike RPFR they are
 not fitted between them, so a temperature that is not stored makes them
 unavailable rather than approximate — the panel says so and offers the nearest
 stored temperatures as buttons.
@@ -113,7 +113,7 @@ next to the temperature thins it:
 
 | Grid | Stored temperatures listed (v2.6) | Spacing |
 |---|---|---|
-| fine | all 72 | as stored: 10 K to 500 K, then 25 K |
+| fine | all 72 | as stored: every 10 K to 500 K, then every 25 K to 1000 K, plus 273.15 and 298.15 K |
 | medium | 29 | consecutive ones at least ~10 % apart |
 | coarse | 16 | at least ~28 % apart: 10, 20, 30, 40, 60, 80, 110, 150, 200, 273.15, 298.15, 390, 525, 675, 875, 1000 K |
 
@@ -146,14 +146,15 @@ as temperature rises, and a local window follows curvature one quadratic
 across the whole grid cannot: `poly2` is about thirty times worse.
 
 Two below and two above, rather than the four nearest by distance: nearest
-changes the window partway through four of the intervals (206.6, 239.1, 326.6
+changes the window partway through four of the schema 2.2 intervals (206.6, 239.1, 326.6
 and 359.1 K) and the curve takes a visible step there. Bracketing changes the
 window only at stored temperatures, which are read rather than fitted, so the
 curve never steps — at no measurable cost in accuracy.
 
 Degree 5 was the default until 0.5.0. It overshoots below 60 K in every site
-measured. None of the methods is *accurate* between 20 K and 60 K, where
-nothing is stored; below 60 K, prefer the stored points.
+measured. On the schema 2.2 grid none of the methods is *accurate* between
+20 K and 60 K, where nothing is stored; there, prefer the stored points.
+Schema 2.6 stores every 10 K from 10 K up, so that gap is gone.
 
 The setting applies to everything that reports RPFR at one temperature — the
 curve, the atom colours, and the CSV, which records it in an `rpfr_method`
