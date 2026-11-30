@@ -131,7 +131,7 @@ def test_mass_law_with_the_wrong_shape_is_an_error() -> None:
 
 
 def test_mass_law_off_grid_is_an_error_naming_the_grid() -> None:
-    """There is no interpolation model for lambda, unlike RPFR. The UI has to
+    """There is no interpolation model for ¹⁷/¹⁸κ, unlike RPFR. The UI has to
     be able to tell the user which temperatures do work."""
     mol = _molecule()
     with pytest.raises(ValueError, match="not on the grid"):

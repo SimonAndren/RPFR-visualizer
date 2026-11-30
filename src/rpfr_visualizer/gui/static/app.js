@@ -749,21 +749,21 @@ function renderRpfr(panel, payload) {
 
 function renderMassLaw(panel, payload) {
   const section = payload.mass_law;
-  const box = derivedSection('Mass-law exponent λ', section.note || '');
+  const box = derivedSection('Mass-law exponent ¹⁷/¹⁸κ', section.note || '');
   if (!section.available) {
     unavailable(box, section.message, payload.nearest_grid);
     panel.appendChild(box);
     return;
   }
   const sites = section.sites;
-  const built = lineChart(sites, { log: false, yLabel: 'λ' });
+  const built = lineChart(sites, { log: false, yLabel: '¹⁷/¹⁸κ' });
   if (built) {
     const wrap = el('div', null, 'chart-wrap');
     wrap.appendChild(built.svg);
     attachHover(wrap, built, sites, (v) => v.toPrecision(6));
     box.appendChild(wrap);
     box.appendChild(chartLegend(sites));
-    box.appendChild(chartTable(sites, 'λ'));
+    box.appendChild(chartTable(sites, '¹⁷/¹⁸κ'));
   }
   panel.appendChild(box);
 }

@@ -861,7 +861,7 @@ class ExplorerController:
 
     #: Mass law is the triple-oxygen exponent, and the files store it for oxygen
     #: only -- every C, H and N row is exactly 0.0, meaning "not applicable"
-    #: rather than "lambda is zero". Drawing those would assert a measurement
+    #: rather than "κ is zero". Drawing those would assert a measurement
     #: that was never made.
     MASS_LAW_ELEMENT = "O"
 

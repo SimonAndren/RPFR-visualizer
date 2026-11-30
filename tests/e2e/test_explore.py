@@ -477,7 +477,7 @@ def test_clumping_is_labelled_in_per_mil(ui: Ui) -> None:
 
 
 def test_the_guide_explains_the_derived_quantities(ui: Ui) -> None:
-    """Including the two caveats a reader cannot infer from the charts: that λ
+    """Including the two caveats a reader cannot infer from the charts: that ¹⁷/¹⁸κ
     is an oxygen-only quantity, and that interpolated RPFR misbehaves near 20 K."""
     ui.open()
     ui.page.click("#views button[data-view='guide']")

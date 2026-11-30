@@ -78,7 +78,7 @@ adds points. Earlier grids:
 | `bond_order` | (N,) | JSON bond-order strings | — |
 | `coordinates` | (N, 3) | Cartesian coordinates | Angstrom |
 | `rpfr_single` | (N, T) | SSI RPFR | dimensionless |
-| `mass_law` | (N, T) | Triple-O mass-law exponent λ = ln RPFR₁₇ / ln RPFR₁₈; NaN off oxygen | dimensionless |
+| `mass_law` | (N, T) | Triple-O mass-law exponent ¹⁷/¹⁸κ = ln RPFR(¹⁷O) / ln RPFR(¹⁸O); NaN off oxygen | dimensionless |
 | `clumping` | (N, N, T) | Pairwise clumping factor C = RPFRᵢⱼ / RPFRᵢ RPFRⱼ; Δ = 1000 ln C in per mil; NaN diagonal | dimensionless |
 | `local_smiles` | (N, 5) | Circular substructure fingerprints R1-R5 | — |
 | `topo_dist` | (N, N) | Topological distance matrix | — |

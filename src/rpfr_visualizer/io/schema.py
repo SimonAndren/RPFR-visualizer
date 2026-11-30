@@ -66,7 +66,7 @@ MOLECULE_DATASETS: dict[str, str] = {
     "bond_order": "JSON-encoded bond-order strings per atom (N,).",
     "coordinates": "Cartesian coordinates per atom (N, 3) in Angstrom.",
     "rpfr_single": "SSI RPFR per site and temperature (N, 13), dimensionless.",
-    "mass_law": "Triple-oxygen mass-law exponent lambda per site (N, 13).",
+    "mass_law": "Triple-oxygen mass-law exponent ¹⁷/¹⁸κ = ln RPFR(17O) / ln RPFR(18O) per site (N, T).",
     "clumping": "Pairwise clumping factor C (N, N, 13); Delta = ln(C), C=1 => Delta=0.",
     "local_smiles": "Circular substructure fingerprints R1-R5 per site (N, 5).",
     "topo_dist": "Topological distance matrix (N, N).",
